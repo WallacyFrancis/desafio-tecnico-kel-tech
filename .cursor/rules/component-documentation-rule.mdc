@@ -1,6 +1,6 @@
 ---
 description: Regra para análise e documentação completa de componentes
-globs: components/**/*
+globs: src/components/**/*, src/ui/**/*
 alwaysApply: false
 ---
 # Regra de Documentação de Componentes
@@ -35,7 +35,8 @@ A análise deve cobrir obrigatoriamente:
 
 Para cada componente analisado, criar um arquivo Markdown dentro da raiz do próprio componente no padrão:
 
-`components/[ComponentName]/documentation_[component_name_in_snake_case].md`
+- `src/components/[ComponentName]/documentation_[component_name_in_snake_case].md` — componentes de página/feature
+- `src/ui/[ComponentName]/documentation_[component_name_in_snake_case].md` — componentes reutilizáveis
 
 Regras:
 
@@ -46,9 +47,9 @@ Regras:
   - Conter o nome do componente em `snake_case`
   - Finalizar com `.md`
 - Exemplos:
-  - `components/ModalReportFilter/documentation_modal_report_filter.md`
-  - `components/PIList/documentation_pi_list.md`
-  - `components/Profile/documentation_profile.md`
+  - `src/components/DocumentsPage/documentation_documents_page.md`
+  - `src/ui/StatusChip/documentation_status_chip.md`
+  - `src/ui/KpiCard/documentation_kpi_card.md`
 - O arquivo deve ser usado como referência direta em tarefas futuras.
 - Se o arquivo já existir, ele deve ser atualizado, não duplicado.
 
@@ -133,4 +134,4 @@ A documentação só é considerada completa quando:
 - Mantém foco em documentação técnica e comportamento funcional real do código.
 - Descreve condicionais de funções que realizam requisições, quando aplicável.
 - Registra arquitetura e padrões para orientar futuras tarefas.
-- Está salva no caminho obrigatório `components/[ComponentName]/documentation_[component_name_in_snake_case].md`.
+- Está salva no caminho obrigatório em `src/components/` ou `src/ui/`, conforme a regra de arquitetura frontend.

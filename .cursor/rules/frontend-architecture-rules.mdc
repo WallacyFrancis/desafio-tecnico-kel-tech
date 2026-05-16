@@ -1,0 +1,153 @@
+---
+description: Estrutura de rotas App Router, componentes de página e componentes reutilizáveis do frontend
+globs: app/**/*, src/components/**/*, src/ui/**/*
+alwaysApply: false
+---
+# Arquitetura do Frontend
+
+Esta regra define **onde** cada artefato do frontend deve viver. Ao criar ou alterar telas, rotas ou componentes, siga a separação abaixo sem exceção.
+
+## Visão geral
+
+| Responsabilidade | Diretório | Papel |
+|------------------|-----------|--------|
+| Rotas (App Router) | `app/` | URLs, `layout.tsx`, `page.tsx`, `loading.tsx`, `error.tsx` e rotas de API em `app/api/` |
+| Componentes de página | `src/components/` | Blocos que **compõem** uma tela específica (dashboard, upload, detalhe de documento, etc.) |
+| UI reutilizável | `src/ui/` | Primitivos e peças **agnósticas de rota** (botões customizados, chips de status, tabelas, modais genéricos) |
+
+```
+PROJECT_ROOT/
+├── app/                          # Rotas Next.js (App Router)
+│   ├── layout.tsx
+│   ├── page.tsx
+│   ├── (grupos)/...
+│   └── api/                      # API Routes quando aplicável
+├── src/
+│   ├── components/               # Componentes por feature/página
+│   │   └── DocumentTable/
+│   │       └── DocumentTable.tsx
+│   └── ui/                       # Design system / peças reutilizáveis
+│       ├── StatusChip/
+│       └── DataTable/
+```
+
+## 1. Rotas — `app/`
+
+1. **Toda rota** da aplicação fica em `app/`, seguindo convenções do [App Router](https://nextjs.org/docs/app).
+2. Arquivos `page.tsx` devem ser **finos**: importar o componente principal de `src/components/` e delegar layout/composição a ele.
+3. Lógica de negócio pesada, fetch de dados e estado complexo preferem **hooks** em `src/hooks/` ou server components/actions — não inflar `page.tsx`.
+4. Rotas de API seguem `app/api/**/route.ts` com handlers `export async function GET|POST|...`.
+
+### Bom exemplo (✅)
+
+```tsx
+// app/documents/page.tsx
+import { DocumentsPage } from '@/src/components/DocumentsPage/DocumentsPage';
+
+/**
+ * Rota /documents — delega UI ao componente de página.
+ */
+export default function Page() {
+  return <DocumentsPage />;
+}
+```
+
+### Mau exemplo (❌)
+
+```tsx
+// app/documents/page.tsx — centenas de linhas de UI e lógica inline
+export default function Page() {
+  const [rows, setRows] = useState([]);
+  // ... tabela, modais, upload, tudo aqui
+}
+```
+
+## 2. Componentes de página — `src/components/`
+
+1. Coloque aqui componentes que **montam uma página** ou uma **feature coesa** (ex.: `DashboardPage`, `UploadModal`, `DocumentDetailPanel`).
+2. Organize por pasta com nome em **PascalCase** espelhando o componente: `src/components/UploadModal/UploadModal.tsx`.
+3. Podem importar de `src/ui/`, hooks, libs e tipos; **não** devem ser importados por `src/ui/` (dependência unidirecional: `app` → `components` → `ui`).
+4. Subcomponentes **exclusivos** de uma feature ficam na mesma pasta do componente pai, não em `src/ui/`.
+
+### Bom exemplo (✅)
+
+```
+src/components/DocumentsPage/
+├── DocumentsPage.tsx
+├── DocumentsPageHeader.tsx    # só usado nesta página
+└── useDocumentsPage.ts        # hook da feature (opcional)
+```
+
+### Mau exemplo (❌)
+
+```
+src/ui/DocumentsPage.tsx       # página inteira no pacote de UI reutilizável
+```
+
+## 3. Componentes reutilizáveis — `src/ui/`
+
+1. Coloque aqui elementos **reutilizáveis em múltiplas rotas/features**: `StatusChip`, `KpiCard`, `FileDropZone`, `DataTable`.
+2. Devem ser **agnósticos de rota**: recebem dados via props; não importam `src/components/` nem páginas de `app/`.
+3. Estilização via **MUI** (`sx`, tema) conforme `.cursorrules` — sem Tailwind.
+4. Um componente em `src/ui/` pode ser usado por vários componentes em `src/components/`.
+
+### Bom exemplo (✅)
+
+```tsx
+// src/ui/StatusChip/StatusChip.tsx
+import { Chip } from '@mui/material';
+
+export interface StatusChipProps {
+  status: 'pending' | 'completed' | 'failed';
+}
+
+/** Badge de status reutilizável em qualquer listagem. */
+export function StatusChip({ status }: StatusChipProps) {
+  // ...
+}
+```
+
+### Mau exemplo (❌)
+
+```tsx
+// src/ui/StatusChip/StatusChip.tsx
+import { useDocumentsPage } from '@/src/components/DocumentsPage/useDocumentsPage';
+// UI reutilizável acoplada a uma página específica
+```
+
+## 4. Fluxo de dependências
+
+```
+app/page.tsx  →  src/components/*  →  src/ui/*
+                      ↓
+                 src/hooks/*, src/lib/*
+```
+
+- **Proibido:** `src/ui` importar `src/components` ou `app`.
+- **Proibido:** duplicar em `app/` componentes que já existem em `src/components/` (exceto wrappers mínimos de rota).
+- **Preferido:** extrair para `src/ui/` quando o mesmo bloco aparecer em **duas ou mais** features.
+
+## 5. Convenções de idioma
+
+| Elemento | Idioma |
+|----------|--------|
+| Nomes de pastas, arquivos, componentes, props, funções | Inglês |
+| Comentários e JSDoc | Português |
+
+## 6. Imports
+
+Com o alias `@/*` → raiz do projeto:
+
+```tsx
+import { StatusChip } from '@/src/ui/StatusChip/StatusChip';
+import { DocumentsPage } from '@/src/components/DocumentsPage/DocumentsPage';
+```
+
+Mantenha imports explícitos até existir barrel `index.ts` por pasta (opcional, por feature).
+
+## Checklist rápido
+
+- [ ] Nova URL? → pasta/arquivo em `app/`
+- [ ] UI da tela? → `src/components/<Feature>/`
+- [ ] Peça usada em 2+ lugares? → `src/ui/<Name>/`
+- [ ] `page.tsx` só orquestra, sem monólito de UI
