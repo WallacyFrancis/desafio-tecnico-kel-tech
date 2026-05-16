@@ -5,7 +5,7 @@
 
 ## Resumo
 
-Aplicação Next.js 16 (App Router) com TypeScript, Material UI, PostgreSQL (Docker) e Prisma. O repositório concentra rotas em `app/`, UI e domínio em `src/`, schema e migrations em `prisma/`, e documentação/regras do Cursor em `.cursor/`.
+Aplicação Next.js 16 (App Router) com TypeScript, Material UI, PostgreSQL (Docker) e Prisma. O repositório concentra rotas em `app/`, UI e domínio em `src/`, serviços de OCR e extração de padrões em `src/services/`, schema e migrations em `prisma/`, e documentação/regras do Cursor em `.cursor/`.
 
 ## Árvore de diretórios
 
@@ -99,6 +99,9 @@ desafio-tecnico-kel-tech/
 │   ├── mocks/
 │   │   ├── dashboardMock.ts
 │   │   └── documentsMock.ts
+│   ├── services/
+│   │   ├── ocrService.ts
+│   │   └── patternMatcher.ts
 │   ├── theme/
 │   │   ├── MuiProviders.tsx
 │   │   └── theme.ts
@@ -143,6 +146,7 @@ desafio-tecnico-kel-tech/
 | `src/hooks/` | Hooks React compartilhados (`useDashboardData`, `useDocumentsQueue`) |
 | `src/lib/` | Infraestrutura e utilitários (`db/client`, testes auxiliares) |
 | `src/lib/db/` | Cliente Prisma singleton para acesso ao PostgreSQL |
+| `src/services/` | Lógica de servidor: OCR (`extractText`) e regex de padrões (`findPatterns`) |
 | `src/config/` | Configuração declarativa (itens de navegação) |
 | `src/mocks/` | Dados mock para desenvolvimento (dashboard, fila de documentos) |
 | `src/theme/` | Tema Material UI e `MuiProviders` |
@@ -158,10 +162,10 @@ desafio-tecnico-kel-tech/
 
 | Arquivo | Propósito (uma linha) |
 |---------|------------------------|
-| `package.json` | Dependências, scripts npm (`dev`, `build`, Docker, Prisma) |
+| `package.json` | Dependências, scripts npm (`dev`, `build`, Docker, Prisma); inclui `pdf-parse` e `node-tesseract-ocr` |
 | `package-lock.json` | Lockfile das versões exatas das dependências npm |
 | `docker-compose.yml` | Serviços `db` (PostgreSQL) e `web` (Next.js) para desenvolvimento |
-| `Dockerfile` | Imagem da aplicação web |
+| `Dockerfile` | Imagem da aplicação web com Tesseract OCR e dados em português (`tesseract-ocr-data-por`) |
 | `prisma.config.ts` | Configuração do Prisma (datasource, paths) |
 | `next.config.ts` | Configuração do Next.js |
 | `tsconfig.json` | TypeScript strict e aliases de path |
@@ -180,9 +184,11 @@ Conteúdo interno **não listado** na árvore acima:
 
 - `node_modules/` — dependências npm
 - `.git/` — controle de versão
-- `.next/` — build e cache do Next.js
+- `.next/` — build e cache padrão do Next.js
+- `.next-local/` — diretório de build alternativo (ex.: Docker via `NEXT_DIST_DIR`)
 - `dist/`, `build/`, `coverage/` — artefatos de build e cobertura
 - `src/generated/` — cliente e tipos gerados pelo `prisma generate`
+- `tsconfig.tsbuildinfo` — cache incremental do TypeScript
 
 ## Documentação relacionada
 
