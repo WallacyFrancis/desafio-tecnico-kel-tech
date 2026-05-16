@@ -1,0 +1,169 @@
+# Contexto do Projeto
+
+## Stack
+- **Framework:** Next.js (App Router)
+- **Linguagem:** TypeScript
+- **Backend:** Node.js (API Routes em `src/app/api/`)
+- **Banco de dados:** PostgreSQL (via Docker Compose)
+- **UI:** Material UI (MUI) v5/v6
+- **Animação:** framer-motion
+
+## Restrições
+- **Tailwind:** ESTRITAMENTE PROIBIDO. Não use classes utilitárias do Tailwind CSS. Use o tema do MUI, o componente `Box` e a prop `sx`.
+- **Abordagem de estilo:** Sempre use primitivas do tema MUI ou a prop `sx` para estilos customizados. Evite arquivos CSS brutos, exceto para carregamento global de fontes.
+
+---
+
+# Estilo e Estrutura de Código
+
+## Documentação
+- **Comentários obrigatórios:** Toda função, rota de API, hook customizado e componente principal de UI DEVE incluir JSDoc descritivo com propósito, parâmetros e tipos de retorno.
+- **Comentários inline:** Use comentários explícitos para lógica complexa, reconhecimento de padrões regex, processamento assíncrono em background e fluxos transacionais.
+
+## TypeScript
+- **Modo strict:** habilitado
+- **Inferência:** Evite `any` implícito. Declare interfaces/tipos explicitamente para payloads de API, modelos de banco e props de componentes.
+
+## Arquitetura
+- **Rotas de API:** Sempre use handlers `export async function POST/GET/PUT/DELETE`. Retorne códigos HTTP semânticos (ex.: `202 Accepted` para OCR assíncrono, `400` para validação inválida, `201` para criação).
+- **Componentes:** Arquitetura modular e limpa. Separe apresentação de UI da lógica de negócio em hooks quando fizer sentido.
+
+---
+
+# Tokens do Design System
+
+## Tipografia
+| Token | Valor |
+|-------|-------|
+| UI principal | `Inter, sans-serif` (Google Fonts) — títulos e corpo |
+| Código/dados | `JetBrains Mono, monospace` — IDs de documento, logs JSON, badges de formato |
+
+**Títulos:** `fontWeight: 700`, `letterSpacing: -0.025em`, `color: #0f172a`
+
+**Corpo:** `fontSize: 0.875rem (14px)`, `color: #475569`
+
+**Badge/dados:** `fontSize: 10px`, `fontFamily: JetBrains Mono`, `textTransform: uppercase`, `letterSpacing: 0.05em`
+
+## Paleta de Cores
+| Token | HEX |
+|-------|-----|
+| primary | `#4f46e5` |
+| background_base | `#f8fafc` |
+| surface | `#ffffff` |
+| text_neutral_dark | `#0f172a` |
+| text_neutral_light | `#64748b` |
+| status_completed | `#10b981` |
+| status_failed | `#f43f5e` |
+| status_pending | `#f59e0b` |
+| status_enrichment | `#7c3aed` |
+| border_subtle | `#e2e8f0` |
+
+## Espaçamento e Layout
+| Token | Valor |
+|-------|-------|
+| sidebar_width | `256px` |
+| global_padding | `32px` |
+| gap_kpi | `24px` |
+| table_row_padding_y | `16px` |
+| radius_card | `16px` |
+| radius_modal_upload | `24px` |
+
+## Implementação de Componentes UI
+- **Badges de status:** MUI `Chip` com efeito rounded-full. Fundo com opacidade 10% da cor do status; borda fina na mesma cor.
+- **Cards KPI:** MUI `Paper` com `variant='outlined'`, `elevation={0}`, `borderRadius='16px'`, `borderColor='#e2e8f0'`. Transição suave no hover: intensificar borda e `box-shadow` sutil.
+- **Tabela de dados:** MUI `Table` com listras zebradas sutis no `:hover` (`backgroundColor: #f8fafc` com 50% de opacidade) e divisores horizontais finos.
+- **Zonas drag & drop:** MUI `Box` customizado com `border: '2px dashed'`, `borderColor: '#64748b'`, `borderRadius: '24px'`.
+
+## Motion e Feedback
+- **Transições de abas:** Envolva painéis com framer-motion `<motion.div>` — fade-in + deslize vertical de `10px`.
+- **animate_spin_slow:** Keyframe de rotação customizado, ~3s `linear infinite` para ícones de processamento.
+- **animate_pulse_subtle:** Keyframe de opacidade (`0.6` → `1`) em badges com status `PROCESSING`.
+
+---
+
+# Regras de Prompt para IA
+
+1. Ao gerar elementos MUI, SEMPRE use valores do tema ou `sx` inline mapeando os códigos HEX e valores exatos da seção **Tokens do Design System**.
+2. Nunca importe nem escreva classes utilitárias como `bg-slate-50` ou `rounded-2xl`. Traduza para `sx={{ bgcolor: '#f8fafc', borderRadius: '16px' }}`.
+3. Garanta que toda lógica assíncrona em pastas `/api/` tenha blocos `try/catch` completos com logging estruturado em JSON (`console.error` com estrutura JSON clara).
+4. Sempre documente funções em JSDoc padrão antes de gerar blocos de código.
+
+---
+
+# Next.js (App Router)
+
+Esta NÃO é a versão do Next.js que você pode conhecer dos dados de treinamento. APIs, convenções e estrutura de arquivos podem diferir. Leia o guia relevante em `node_modules/next/dist/docs/` antes de escrever código. Respeite avisos de depreciação.
+
+---
+
+# Padrões de Commits
+
+Siga [Conventional Commits](https://www.conventionalcommits.org/) em português. Mensagens curtas, no imperativo, focadas no **porquê** da mudança.
+
+## Formato
+
+```
+<tipo>(<escopo opcional>): <descrição curta>
+
+[corpo opcional — detalhes, motivação, breaking changes]
+
+[rodapé opcional — refs de issue, BREAKING CHANGE]
+```
+
+- **Linha do assunto:** máximo 72 caracteres; sem ponto final; minúsculas após os dois pontos (exceto nomes próprios).
+- **Corpo:** separado por linha em branco; explica o contexto quando o assunto não basta.
+- **Um commit = uma mudança lógica:** evite misturar feature, fix e refactor no mesmo commit.
+
+## Tipos permitidos
+
+| Tipo | Quando usar |
+|------|-------------|
+| `feat` | Nova funcionalidade ou comportamento visível ao usuário |
+| `fix` | Correção de bug |
+| `docs` | Apenas documentação (README, JSDoc, comentários) |
+| `style` | Formatação, espaços, ponto e vírgula — sem mudança de lógica |
+| `refactor` | Refatoração sem alterar comportamento externo |
+| `perf` | Melhoria de performance |
+| `test` | Adição ou correção de testes |
+| `build` | Build, dependências, Docker, CI |
+| `chore` | Tarefas auxiliares (configs, scripts, limpeza) |
+| `revert` | Reversão de commit anterior |
+
+## Escopos sugeridos (opcional)
+
+Use quando ajudar a localizar a mudança: `api`, `ui`, `db`, `auth`, `ocr`, `upload`, `theme`, `docker`, `deps`.
+
+## Exemplos
+
+```
+feat(api): adicionar endpoint de upload assíncrono com status 202
+```
+
+```
+fix(ui): corrigir opacidade do Chip de status PROCESSING
+```
+
+```
+docs: documentar fluxo de OCR e códigos HTTP das rotas
+```
+
+```
+refactor(hooks): extrair lógica de polling para useDocumentStatus
+```
+
+```
+chore(docker): atualizar imagem do PostgreSQL no compose
+```
+
+## Boas práticas
+
+- **Não** inclua arquivos sensíveis (`.env`, credenciais) em commits.
+- **Não** use mensagens genéricas: `ajustes`, `fix stuff`, `wip`, `update`.
+- Prefira commits atômicos antes de abrir PR; o histórico deve contar uma história legível.
+- Para breaking changes, inclua no corpo ou rodapé: `BREAKING CHANGE: <descrição do impacto>`.
+
+## Regras para a IA ao criar commits
+
+- Só criar commit quando o usuário solicitar explicitamente.
+- Redigir a mensagem em português (pt-BR), alinhada aos tipos e escopos acima.
+- Resumir o **propósito** da mudança, não apenas listar arquivos alterados.

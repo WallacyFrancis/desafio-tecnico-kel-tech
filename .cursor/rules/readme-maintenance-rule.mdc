@@ -1,0 +1,134 @@
+---
+description: Manter README.md alinhado à estrutura real do projeto, conceito principal e tarefas concluídas
+globs: README.md
+alwaysApply: false
+---
+# Regra de Manutenção do README
+
+Esta regra define quando e como atualizar o `README.md` para refletir o estado técnico real do repositório.
+
+## Objetivo
+
+Manter documentação técnica viva: explicar o **conceito principal** do projeto, a **estrutura de pastas**, formas de **execução** e o que já foi **implementado** — sem conteúdo genérico de template do `create-next-app`.
+
+## Quando Atualizar
+
+Atualize o `README.md` ao concluir tarefas que alterem qualquer item abaixo:
+
+- Estrutura de diretórios (`app/`, `src/`, `components/`, `src/app/api/`, etc.)
+- Stack, dependências ou scripts em `package.json`
+- Docker, banco de dados ou variáveis de ambiente
+- Novos endpoints, fluxos (ex.: upload, OCR assíncrono, polling de status)
+- Comandos de execução, build, lint ou testes
+- Pré-requisitos de sistema ou credenciais necessárias
+
+**Não** atualize o README por refactors internos que não mudem comportamento, setup ou arquitetura visível.
+
+## Processo Obrigatório Antes de Escrever
+
+1. Ler a estrutura real do projeto (`package.json`, `docker-compose*`, `.env.example`, pastas em `app/` ou `src/`).
+2. Conferir `.cursorrules` para stack, restrições e conceito de negócio (processamento de documentos, OCR, enriquecimento).
+3. Documentar **somente** o que existir no código — não inventar features, pastas ou comandos futuros.
+4. Remover seções obsoletas do template inicial (ex.: "Deploy on Vercel", "Learn More") se não forem relevantes ao desafio.
+
+## Conceito Principal (sempre presente)
+
+A seção inicial do README deve responder em poucos parágrafos:
+
+- **O que é:** plataforma de gestão/processamento de documentos com OCR e enriquecimento de dados.
+- **Problema que resolve:** upload, processamento assíncrono, acompanhamento de status e visualização de resultados.
+- **Fluxo resumido:** upload → processamento (OCR/enriquecimento) → status → conclusão ou falha.
+
+Reforce esse conceito em toda atualização; novas features devem se encaixar nesse fluxo, não como lista solta de arquivos.
+
+## Estrutura Obrigatória do README
+
+Use esta ordem de seções (omitir subseções vazias; não criar placeholders genéricos):
+
+```markdown
+# [Nome do projeto]
+
+## Visão geral
+<!-- Conceito principal, fluxo de negócio, público-alvo técnico -->
+
+## Stack
+<!-- Next.js, TypeScript, PostgreSQL, MUI, etc. — apenas o que estiver no projeto -->
+
+## Pré-requisitos
+<!-- Node, Docker, versões mínimas -->
+
+## Estrutura do projeto
+<!-- Árvore ou tabela das pastas principais com responsabilidade de cada uma -->
+
+## Configuração
+<!-- .env, variáveis obrigatórias, docker compose up -->
+
+## Como executar
+<!-- Comandos reais: dev, build, start, lint, migrações, seed -->
+
+## API e fluxos principais
+<!-- Endpoints, métodos HTTP, códigos de status relevantes (ex.: 202 para OCR) -->
+
+## Status de implementação
+<!-- Checklist ou tabela: feature | status | observações -->
+
+## Scripts disponíveis
+<!-- Tabela script | descrição, espelhando package.json -->
+```
+
+## Diretrizes de Conteúdo Técnico
+
+### Estrutura do projeto
+
+- Espelhar a árvore **real** (ex.: `src/app/api/`, `components/`, hooks, `lib/`, `docker/`).
+- Uma linha por pasta/arquivo-chave explicando responsabilidade.
+- Se o projeto migrar de `app/` para `src/app/`, atualizar imediatamente.
+
+### Como executar
+
+Incluir comandos copiáveis e verificados:
+
+```bash
+# Exemplo — usar apenas scripts que existem em package.json ou docker-compose
+npm install
+docker compose up -d
+npm run dev
+```
+
+- Indicar URL local (ex.: `http://localhost:3000`).
+- Separar fluxo **com Docker** e **sem Docker**, se ambos forem suportados.
+- Documentar ordem de subida: banco → app → jobs/workers, quando aplicável.
+
+### API e fluxos
+
+- Listar rotas em `src/app/api/` (ou equivalente) com método, propósito e códigos HTTP.
+- Mencionar processamento assíncrono e polling quando existir no código.
+- Não duplicar JSDoc inteiro das rotas — resumir contrato (entrada/saída/status).
+
+### Status de implementação
+
+Manter checklist atualizado após cada tarefa relevante:
+
+| Funcionalidade | Status | Notas |
+|----------------|--------|-------|
+| Upload de documentos | ✅ / 🚧 / ⬜ | breve nota |
+
+Substituir emojis por texto (`Concluído`, `Em progresso`, `Pendente`) se preferir acessibilidade.
+
+## Qualidade e Tom
+
+- Idioma: **português (pt-BR)**.
+- Tom: técnico, direto, sem marketing.
+- Evitar links genéricos do Next.js/Vercel que não ajudem a rodar o projeto.
+- Comandos e nomes de pasta em inglês; explicações em português.
+- Código de exemplo mínimo e alinhado ao repositório atual.
+
+## Critério de Conclusão
+
+O README está adequado quando:
+
+- Um desenvolvedor novo consegue subir o ambiente só com o README.
+- A estrutura documentada bate com o filesystem.
+- O conceito principal e o fluxo OCR/upload/status estão claros no topo.
+- A seção de status reflete o trabalho recém-concluído na tarefa atual.
+- Não há contradição com `.cursorrules` (stack, pastas, restrições como proibição de Tailwind na UI MUI).

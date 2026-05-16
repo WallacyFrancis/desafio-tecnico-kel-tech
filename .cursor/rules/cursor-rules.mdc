@@ -1,0 +1,85 @@
+---
+description: How to add or edit Cursor rules in our project
+globs: 
+alwaysApply: false
+---
+# Localização das Regras do Cursor
+
+Como adicionar novas regras do cursor ao projeto
+
+1. Sempre coloque os arquivos de regras em PROJECT_ROOT/.cursor/rules/:
+    ```
+    .cursor/rules/
+    ├── your-rule-name.mdc
+    ├── another-rule.mdc
+    └── ...
+    ```
+
+2. Siga a convenção de nomenclatura:
+    - Use sneak-case para os nomes dos arquivos
+    - Sempre use a extensão .mdc
+    - Torne os nomes descritivos do propósito da regra
+    - Os nomes dos arquivos das regras precisam ficar em inglês
+
+3. Estrutura de diretórios:
+    ```
+    PROJECT_ROOT/
+    ├── .cursor/
+    │   └── rules/
+    │       ├── your-rule-name.mdc
+    │       └── ...
+    └── ...
+    ```
+
+4. Nunca coloque arquivos de regras:
+    - Na raiz do projeto
+    - Em subdiretórios fora de .cursor/rules
+    - Em qualquer outro local
+
+5. As regras do Cursor têm a seguinte estrutura:
+
+````
+---
+description: Short description of the rule's purpose
+globs: optional/path/pattern/**/* 
+alwaysApply: false
+---
+# Título da Regra
+
+Conteúdo principal explicando a regra com formatação markdown.
+
+1. Instruções passo a passo
+2. Exemplos de código
+3. Diretrizes
+
+Exemplo:
+```javascript
+// Bom exemplo
+function goodExample() {
+  // Implementação seguindo as diretrizes
+}
+
+// Mau exemplo
+function badExample() {
+  // Implementação que não segue as diretrizes
+}
+```
+
+6. Todas as variaveis ou funções desenvolvida para cada regra, sempre deverá ter suas nomeclatura em inglês com comentários adicionados em português
+
+Exemplo:
+❌ Incorreto
+```javascript
+// Function to sum two values a + b
+function somar(a, b) {
+    return a + b
+}
+```
+✅ Correto:
+```javascript
+// Função que retorna a soma de dois valores a + b
+function sum(a, b) {
+    return a + b
+}
+```
+

@@ -1,0 +1,136 @@
+---
+description: Regra para análise e documentação completa de componentes
+globs: components/**/*
+alwaysApply: false
+---
+# Regra de Documentação de Componentes
+
+Esta regra define o processo obrigatório para analisar e documentar qualquer componente referenciado durante uma tarefa.
+
+## Objetivo
+
+Garantir que cada componente possua documentação técnica completa, padronizada e reutilizável para tarefas futuras, preservando arquitetura, regras de negócio e fluxo funcional.
+
+## Processo Obrigatório
+
+1. Realizar análise completa do componente principal referenciado.
+2. Mapear e analisar todos os subcomponentes relacionados (diretos e indiretos).
+3. Identificar e analisar todas as requisições realizadas nos arquivos `actions.js` associados ao componente e subcomponentes.
+4. Documentar regras de negócio, condicionais, validações e funcionalidades existentes.
+5. Registrar a arquitetura de código adotada para garantir consistência em evoluções futuras.
+
+## Escopo Mínimo da Análise
+
+A análise deve cobrir obrigatoriamente:
+
+- Estrutura do componente principal e sua responsabilidade.
+- Subcomponentes utilizados e a função de cada um no fluxo.
+- Props, estados, hooks e efeitos que impactam comportamento.
+- Fluxo de dados entre componente principal, subcomponentes e `actions.js`.
+- Requisições HTTP/API (entrada, saída, tratamento de erro e efeitos na interface).
+- Condições de renderização, permissões e regras de exibição.
+- Regras de negócio implementadas e seus gatilhos.
+
+## Arquivo de Documentação Obrigatório
+
+Para cada componente analisado, criar um arquivo Markdown dentro da raiz do próprio componente no padrão:
+
+`components/[ComponentName]/documentation_[component_name_in_snake_case].md`
+
+Regras:
+
+- O arquivo deve sempre ficar dentro da pasta raiz do componente.
+- O nome do componente na pasta deve permanecer em inglês.
+- O nome do arquivo deve obrigatoriamente:
+  - Iniciar com `documentation_`
+  - Conter o nome do componente em `snake_case`
+  - Finalizar com `.md`
+- Exemplos:
+  - `components/ModalReportFilter/documentation_modal_report_filter.md`
+  - `components/PIList/documentation_pi_list.md`
+  - `components/Profile/documentation_profile.md`
+- O arquivo deve ser usado como referência direta em tarefas futuras.
+- Se o arquivo já existir, ele deve ser atualizado, não duplicado.
+
+## Estrutura Obrigatória do Arquivo de Documentação
+
+O arquivo deve conter, no mínimo, as seções abaixo:
+
+1. **Visão Geral do Componente Principal**
+   - Objetivo do componente
+   - Responsabilidades
+   - Contexto de uso na aplicação
+
+2. **Subcomponentes**
+   - Lista de subcomponentes
+   - Papel de cada subcomponente
+   - Como cada subcomponente se conecta ao componente principal
+
+3. **Requisições em `actions.js`**
+   - Lista de funções de requisição
+   - Endpoint e método utilizado (quando aplicável)
+   - Payload/parâmetros
+   - Tratamento de sucesso e erro
+   - Condicionais existentes nas funções de requisição (quando houver)
+   - Impacto da resposta no estado e na UI
+
+4. **Regras de Negócio, Condicionais e Funcionalidades**
+   - Regras aplicadas no fluxo
+   - Condicionais importantes de renderização/comportamento
+   - Funcionalidades disponíveis para o usuário
+
+5. **Arquitetura de Código**
+   - Organização de arquivos
+   - Padrões de composição adotados
+   - Fluxo entre UI, estado e camada de requisição
+   - Convenções que devem ser mantidas em futuras implementações
+
+## Template Recomendado
+
+Use este template base no arquivo `documentation_[component_name_in_snake_case].md`:
+
+```markdown
+# [ComponentName]
+
+## 1. Visão Geral do Componente Principal
+- Objetivo:
+- Responsabilidades:
+- Onde é utilizado:
+
+## 2. Subcomponentes
+### [SubcomponentName]
+- Função:
+- Props principais:
+- Relação com o componente principal:
+
+## 3. Requisições em actions.js
+### [functionName]
+- Finalidade:
+- Endpoint/Método:
+- Parâmetros/Payload:
+- Condicionais da função (quando houver):
+- Fluxo de sucesso:
+- Fluxo de erro:
+- Impacto na UI/estado:
+
+## 4. Regras de Negócio, Condicionais e Funcionalidades
+- Regra de negócio 1:
+- Condicional 1:
+- Funcionalidade 1:
+
+## 5. Arquitetura de Código
+- Estrutura de pastas:
+- Padrões adotados:
+- Boas práticas para manutenção:
+```
+
+## Critério de Qualidade
+
+A documentação só é considerada completa quando:
+
+- Cobre o componente principal, todos os subcomponentes e todas as requisições de `actions.js`.
+- Explica claramente regras de negócio e condicionais.
+- Mantém foco em documentação técnica e comportamento funcional real do código.
+- Descreve condicionais de funções que realizam requisições, quando aplicável.
+- Registra arquitetura e padrões para orientar futuras tarefas.
+- Está salva no caminho obrigatório `components/[ComponentName]/documentation_[component_name_in_snake_case].md`.
