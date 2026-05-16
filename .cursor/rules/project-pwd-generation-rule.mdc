@@ -1,0 +1,111 @@
+---
+description: Gera ou atualiza o mapa de diretórios do projeto em .cursor/docs/pwd_project.md ao ser invocada (mesmo sem prompt adicional)
+globs:
+alwaysApply: false
+---
+# Regra de geração do PWD do projeto
+
+## Objetivo
+
+Manter um **mapa atualizado da árvore de diretórios** do repositório em `.cursor/docs/pwd_project.md` (PWD = *project working directory* / estrutura de pastas). Este arquivo é **superficial**: não substitui a documentação técnica em `documentation-*.md` nem explica arquitetura em profundidade.
+
+## Quando executar
+
+Execute **imediatamente** e **por completo** sempre que:
+
+- O usuário mencionar esta regra (`@project-pwd-generation-rule` ou `@.cursor/rules/project-pwd-generation-rule.mdc`)
+- O usuário pedir para gerar/atualizar o PWD do projeto
+- A invocação vier **sem prompt adicional** — nesse caso, assuma que a única tarefa é regenerar `pwd_project.md`
+
+**Não** aguarde confirmação. **Não** peça mais contexto ao usuário.
+
+## Saída obrigatória
+
+| Item | Valor |
+|------|-------|
+| Arquivo | `PROJECT_ROOT/.cursor/docs/pwd_project.md` |
+| Se já existir | **Sobrescrever/atualizar** o conteúdo (não criar cópia com outro nome) |
+| Idioma do conteúdo | Português (pt-BR) |
+| Profundidade | Árvore de pastas + descrição de **uma linha** por diretório/arquivo relevante no nível listado |
+
+## Processo obrigatório (passo a passo)
+
+1. **Ler a estrutura real** do repositório a partir da raiz (`PROJECT_ROOT`), usando ferramentas de listagem (`find`, `tree`, `Glob`) — nunca inventar pastas ou arquivos.
+2. **Excluir** da árvore (não listar conteúdo interno):
+   - `node_modules/`
+   - `.git/`
+   - `.next/`
+   - `dist/`, `build/`, `coverage/`
+   - `src/generated/` (artefatos Prisma gerados)
+3. **Incluir** na árvore:
+   - Raiz (`app/`, `src/`, `prisma/`, `public/`, `scripts/`, `.cursor/`, arquivos de config na raiz)
+   - Subpastas até profundidade suficiente para refletir rotas, componentes, migrations e docs
+4. **Atualizar** metadados no topo do arquivo: data da geração (`YYYY-MM-DD`) e caminho absoluto ou relativo da raiz do projeto.
+5. **Escrever** `pwd_project.md` seguindo o template abaixo.
+6. **Não** alterar outros arquivos, salvo se o usuário pedir explicitamente (ex.: índice em `documentation-index.md` é opcional e fora do escopo desta regra).
+
+## O que NÃO fazer
+
+- Não documentar lógica de negócio, fluxos OCR, contratos de API ou props de componentes (isso é `technical-documentation-rules.mdc`).
+- Não duplicar o conteúdo integral de `documentation-project-overview.md`.
+- Não incluir segredos (`.env` com valores, credenciais) — mencionar apenas que `.env` existe e está no `.gitignore`.
+- Não criar commits nem PRs, a menos que o usuário peça.
+
+## Template de `pwd_project.md`
+
+```markdown
+# PWD do projeto — [nome do package ou pasta raiz]
+
+> Gerado em: YYYY-MM-DD  
+> Raiz: `PROJECT_ROOT` (caminho relativo ou absoluto)
+
+## Resumo
+
+[1–3 frases: stack principal e propósito do repo, sem detalhar implementação]
+
+## Árvore de diretórios
+
+\`\`\`
+[árvore em texto ASCII, indentada, espelhando o disco]
+\`\`\`
+
+## Diretórios principais
+
+| Caminho | Propósito (uma linha) |
+|---------|------------------------|
+| `app/` | ... |
+| `src/` | ... |
+| ... | ... |
+
+## Arquivos na raiz (selecionados)
+
+| Arquivo | Propósito (uma linha) |
+|---------|------------------------|
+| `package.json` | ... |
+| ... | ... |
+
+## Exclusões desta árvore
+
+Lista breve do que foi omitido (`node_modules`, `.git`, etc.).
+
+## Documentação relacionada
+
+- Índice técnico: [documentation-index.md](./documentation-index.md)
+- Visão geral: [documentation-project-overview.md](./documentation-project-overview.md)
+```
+
+## Convenções
+
+- Nomes de variáveis/funções em exemplos de código dentro desta regra: **inglês**; comentários explicativos: **português** (alinhado a `cursor-rules.mdc`).
+- Manter nomes de arquivos e pastas **como no disco** (case-sensitive).
+- Ordenar entradas da tabela e da árvore de forma previsível (alfabética por segmento de caminho).
+
+## Exemplo de invocação
+
+Usuário envia apenas:
+
+```
+@.cursor/rules/project-pwd-generation-rule.mdc
+```
+
+**Resposta esperada da IA:** executar o processo, atualizar `pwd_project.md` e informar em uma frase que o arquivo foi gerado/atualizado com a data.

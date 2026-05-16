@@ -1,13 +1,8 @@
-import { PlaceholderPage } from '@/src/components/PlaceholderPage/PlaceholderPage';
+import { OperationsPage } from '@/src/components/OperationsPage/OperationsPage';
 
 /**
- * Rota /operations — upload e operações (placeholder).
+ * Rota /operations — área de upload de documentos.
  */
-export default function OperationsPage() {
-  return (
-    <PlaceholderPage
-      title="Operações (Upload)"
-      subtitle="Área de envio e gestão de documentos. Em breve."
-    />
-  );
+export default function OperationsPageRoute() {
+  return <OperationsPage />;
 }

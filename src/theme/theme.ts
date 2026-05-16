@@ -16,6 +16,7 @@ export const designTokens = {
   statusCompleted: '#10b981',
   statusFailed: '#f43f5e',
   statusPending: '#f59e0b',
+  statusProcessing: '#4f46e5',
   statusEnrichment: '#7c3aed',
   borderSubtle: '#e2e8f0',
   sidebarBg: '#0f172a',

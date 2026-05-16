@@ -11,7 +11,7 @@ Componente temporário para rotas ainda sem implementação completa, com títul
 | Item | Caminho |
 |------|---------|
 | Código-fonte | `src/components/PlaceholderPage/PlaceholderPage.tsx` |
-| Rotas que usam | `app/(shell)/operations/page.tsx`, `app/(shell)/documents/page.tsx` |
+| Rotas que usam | — (anteriormente `/documents`) |
 | Documentação | `.cursor/docs/documentation-placeholder-page.md` |
 
 ## Responsabilidade
@@ -34,7 +34,7 @@ Exibir mensagem "em breve" até a feature real substituir a rota.
 
 ## Integração futura
 
-Remover uso deste componente em `/operations` e `/documents` quando `OperationsPage` e `DocumentsPage` existirem.
+`/documents` passou a usar `DocumentsPage`. Este componente permanece disponível para futuras rotas stub.
 
 ## Referências
 

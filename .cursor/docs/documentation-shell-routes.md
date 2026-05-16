@@ -26,8 +26,8 @@ Grupo de rotas Next.js que compartilham o layout com sidebar (`AppShell`). Abrig
 | URL | page.tsx | Componente principal | Status |
 |-----|----------|----------------------|--------|
 | `/` | `page.tsx` | `DashboardPage` | Implementado (mock) |
-| `/operations` | `operations/page.tsx` | `PlaceholderPage` | Placeholder |
-| `/documents` | `documents/page.tsx` | `PlaceholderPage` | Placeholder |
+| `/operations` | `operations/page.tsx` | `OperationsPage` | Implementado (UI only) |
+| `/documents` | `documents/page.tsx` | `DocumentsPage` | Implementado (mock) |
 
 ## Dependências
 
@@ -36,8 +36,8 @@ Grupo de rotas Next.js que compartilham o layout com sidebar (`AppShell`). Abrig
 
 ## Integração futura
 
-- `/operations`: componente `OperationsPage` com upload drag-and-drop.
-- `/documents`: `DocumentsPage` com tabela Prisma e polling de status.
+- `/operations`: integrar `POST /api/upload` e hook de envio (UI drag-and-drop já implementada).
+- `/documents`: integrar `GET /api/documents`, polling de status e detalhe do documento.
 
 ## Histórico
 

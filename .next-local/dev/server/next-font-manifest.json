@@ -1,0 +1,8 @@
+{
+  "app": {
+    "[project]/app/(shell)/page": []
+  },
+  "appUsingSizeAdjust": true,
+  "pages": {},
+  "pagesUsingSizeAdjust": false
+}

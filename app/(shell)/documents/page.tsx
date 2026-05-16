@@ -1,13 +1,8 @@
-import { PlaceholderPage } from '@/src/components/PlaceholderPage/PlaceholderPage';
+import { DocumentsPage } from '@/src/components/DocumentsPage/DocumentsPage';
 
 /**
- * Rota /documents — fila de documentos (placeholder).
+ * Rota /documents — fila de processamento de documentos.
  */
-export default function DocumentsPage() {
-  return (
-    <PlaceholderPage
-      title="Fila de Documentos"
-      subtitle="Listagem e acompanhamento do processamento. Em breve."
-    />
-  );
+export default function Page() {
+  return <DocumentsPage />;
 }
