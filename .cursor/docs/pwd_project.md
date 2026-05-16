@@ -14,6 +14,8 @@ desafio-tecnico-kel-tech/
 ├── .cursor/
 │   ├── docs/
 │   │   ├── documentation-app-shell.md
+│   │   ├── documentation-api-enrich.md
+│   │   ├── documentation-api-upload.md
 │   │   ├── documentation-app-sidebar.md
 │   │   ├── documentation-dashboard-page.md
 │   │   ├── documentation-database-schema.md
@@ -43,6 +45,11 @@ desafio-tecnico-kel-tech/
 │       ├── readme-maintenance-rule.mdc
 │       └── technical-documentation-rules.mdc
 ├── app/
+│   ├── api/
+│   │   ├── enrich/
+│   │   │   └── route.ts
+│   │   └── upload/
+│   │       └── route.ts
 │   ├── (shell)/
 │   │   ├── documents/page.tsx
 │   │   ├── operations/page.tsx
@@ -95,11 +102,15 @@ desafio-tecnico-kel-tech/
 │   │   └── useDocumentsQueue.ts
 │   ├── lib/
 │   │   ├── db/client.ts
+│   │   ├── validation/fileMagicBytes.ts
+│   │   ├── validation/xmlEssentialFields.ts
 │   │   └── sum.test.ts
 │   ├── mocks/
 │   │   ├── dashboardMock.ts
 │   │   └── documentsMock.ts
 │   ├── services/
+│   │   ├── ocr/
+│   │   │   └── processDocumentOcr.ts
 │   │   ├── ocrService.ts
 │   │   └── patternMatcher.ts
 │   ├── theme/
@@ -140,13 +151,16 @@ desafio-tecnico-kel-tech/
 | Caminho | Propósito (uma linha) |
 |---------|------------------------|
 | `app/` | Rotas Next.js App Router, layout raiz e grupo `(shell)` com páginas do produto |
+| `app/api/` | Handlers HTTP (`POST /api/upload` com OCR assíncrono; `POST /api/enrich` para XML → JSONB) |
 | `app/(shell)/` | Layout com sidebar; dashboard em `/`, upload em `/operations`, fila em `/documents` |
 | `src/components/` | Componentes compostos por página ou feature (`AppShell`, `DashboardPage`, `DocumentsPage`, etc.) |
 | `src/ui/` | Peças de interface reutilizáveis e agnósticas de rota (`StatusChip`, `PatternTag`, `FileDropZone`, etc.) |
 | `src/hooks/` | Hooks React compartilhados (`useDashboardData`, `useDocumentsQueue`) |
-| `src/lib/` | Infraestrutura e utilitários (`db/client`, testes auxiliares) |
+| `src/lib/` | Infraestrutura e utilitários (`db/client`, validação de arquivos, testes auxiliares) |
 | `src/lib/db/` | Cliente Prisma singleton para acesso ao PostgreSQL |
-| `src/services/` | Lógica de servidor: OCR (`extractText`) e regex de padrões (`findPatterns`) |
+| `src/lib/validation/` | Magic bytes (PDF/PNG) para upload e validação de XML de enriquecimento (`fast-xml-parser`) |
+| `src/services/` | Lógica de servidor: OCR (`extractText`), padrões (`findPatterns`) e job `processDocumentOcr` |
+| `src/services/ocr/` | Orquestração assíncrona do pipeline OCR + persistência de status |
 | `src/config/` | Configuração declarativa (itens de navegação) |
 | `src/mocks/` | Dados mock para desenvolvimento (dashboard, fila de documentos) |
 | `src/theme/` | Tema Material UI e `MuiProviders` |
@@ -162,12 +176,12 @@ desafio-tecnico-kel-tech/
 
 | Arquivo | Propósito (uma linha) |
 |---------|------------------------|
-| `package.json` | Dependências, scripts npm (`dev`, `build`, Docker, Prisma); inclui `pdf-parse` e `node-tesseract-ocr` |
+| `package.json` | Dependências, scripts npm (`dev`, `build`, Docker, Prisma); inclui `pdf-parse`, `node-tesseract-ocr` e `fast-xml-parser` |
 | `package-lock.json` | Lockfile das versões exatas das dependências npm |
 | `docker-compose.yml` | Serviços `db` (PostgreSQL) e `web` (Next.js) para desenvolvimento |
 | `Dockerfile` | Imagem da aplicação web com Tesseract OCR e dados em português (`tesseract-ocr-data-por`) |
 | `prisma.config.ts` | Configuração do Prisma (datasource, paths) |
-| `next.config.ts` | Configuração do Next.js |
+| `next.config.ts` | Configuração do Next.js (inclui `experimental.proxyClientMaxBodySize` para uploads maiores) |
 | `tsconfig.json` | TypeScript strict e aliases de path |
 | `eslint.config.mjs` | Regras ESLint do projeto |
 | `postcss.config.mjs` | Pipeline PostCSS (Tailwind presente apenas como dependência de build) |

@@ -8,6 +8,8 @@ Documentação detalhada do projeto, centralizada em `.cursor/docs/`. Para setup
 | [documentation-docker-infrastructure.md](./documentation-docker-infrastructure.md) | Infraestrutura | `docker-compose.yml`, `Dockerfile` | Atualizado |
 | [documentation-database-schema.md](./documentation-database-schema.md) | Banco de dados | `prisma/schema.prisma` | Atualizado |
 | [documentation-shell-routes.md](./documentation-shell-routes.md) | Rotas | `app/(shell)/` | Atualizado |
+| [documentation-api-upload.md](./documentation-api-upload.md) | API | `app/api/upload/route.ts` | Atualizado |
+| [documentation-api-enrich.md](./documentation-api-enrich.md) | API | `app/api/enrich/route.ts` | Atualizado |
 | [documentation-navigation-config.md](./documentation-navigation-config.md) | Configuração | `src/config/navigation.ts` | Atualizado |
 | [documentation-theme.md](./documentation-theme.md) | Tema / UI | `src/theme/` | Atualizado |
 | [documentation-app-shell.md](./documentation-app-shell.md) | Componente | `src/components/AppShell/` | Atualizado |
