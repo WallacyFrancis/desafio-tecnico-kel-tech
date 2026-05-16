@@ -64,7 +64,7 @@ export async function processDocumentOcr(
 
   try {
     const rawText = await extractText(fileBuffer, mimeType);
-    const extractedPatterns = findPatterns(rawText);
+    const extractedPatterns = await findPatterns(rawText);
 
     await prisma.document.update({
       where: { id: documentId },

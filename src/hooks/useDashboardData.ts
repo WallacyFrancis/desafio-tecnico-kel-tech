@@ -1,8 +1,26 @@
 'use client';
 
-import { useState } from 'react';
-import { MOCK_DASHBOARD_DATA } from '@/src/mocks/dashboardMock';
+import { useCallback, useEffect, useState } from 'react';
 import type { DashboardData, DateRange } from '@/src/types/dashboard';
+
+const EMPTY_DASHBOARD_DATA: DashboardData = {
+  metrics: {
+    totalDocuments: 0,
+    ocrSuccess: 0,
+    queueProcessing: 0,
+    failures: 0,
+  },
+  volumeSeries: [
+    { label: '00h', value: 0 },
+    { label: '04h', value: 0 },
+    { label: '08h', value: 0 },
+    { label: '12h', value: 0 },
+    { label: '16h', value: 0 },
+    { label: '20h', value: 0 },
+    { label: '24h', value: 0 },
+  ],
+  volumeMetaLabel: 'Docs / Horas',
+};
 
 export interface UseDashboardDataResult {
   data: DashboardData;
@@ -11,19 +29,43 @@ export interface UseDashboardDataResult {
 }
 
 /**
- * Fornece dados do dashboard. Fase atual: mock estático.
- * Fase futura: fetch GET /api/dashboard?range={range}
+ * Carrega métricas e volumetria do dashboard via GET /api/dashboard.
  *
  * @param range - Intervalo de filtro (default: 7d)
- * @returns Dados, estado de carregamento e erro
+ * @returns Dados agregados, estado de carregamento e erro
  */
 export function useDashboardData(range: DateRange = '7d'): UseDashboardDataResult {
-  const [data] = useState<DashboardData>(MOCK_DASHBOARD_DATA);
-  const [isLoading] = useState(false);
-  const [error] = useState<string | null>(null);
+  const [data, setData] = useState<DashboardData>(EMPTY_DASHBOARD_DATA);
+  const [isLoading, setIsLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
 
-  // TODO: useEffect com fetch(`/api/dashboard?range=${range}`) quando o backend estiver pronto
-  void range;
+  const loadDashboard = useCallback(async () => {
+    setIsLoading(true);
+
+    try {
+      const response = await fetch(`/api/dashboard?range=${range}`);
+
+      // Respostas 4xx/5xx: extrair mensagem do corpo quando disponível
+      if (!response.ok) {
+        const body = (await response.json().catch(() => ({}))) as { error?: string };
+        throw new Error(body.error ?? `Erro ao carregar dashboard (${response.status})`);
+      }
+
+      const payload = (await response.json()) as DashboardData;
+      setData(payload);
+      setError(null);
+    } catch (fetchError: unknown) {
+      const message =
+        fetchError instanceof Error ? fetchError.message : 'Falha ao carregar dashboard';
+      setError(message);
+    } finally {
+      setIsLoading(false);
+    }
+  }, [range]);
+
+  useEffect(() => {
+    void loadDashboard();
+  }, [loadDashboard]);
 
   return { data, isLoading, error };
 }

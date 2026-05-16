@@ -43,7 +43,7 @@ Receber o arquivo, rejeitar conteúdo inválido sem confiar apenas no MIME decla
 
 - Prisma: `src/lib/db/client.ts`
 - OCR: `extractText` em `src/services/ocrService.ts`
-- Padrões: `findPatterns` em `src/services/patternMatcher.ts`
+- Padrões: `findPatterns` (async) em `src/services/patternMatcher.ts` — OpenAI `gpt-4o-mini` com Structured Outputs; fallback regex se a API falhar ou `OPENAI_API_KEY` estiver ausente
 
 ## Fluxo
 
@@ -57,7 +57,7 @@ Receber o arquivo, rejeitar conteúdo inválido sem confiar apenas no MIME decla
 ### Job em background (`processDocumentOcr`)
 
 1. Atualiza para `PROCESSING`.
-2. `extractText` + `findPatterns`.
+2. `extractText` + `await findPatterns` (OpenAI primário; regex como fallback).
 3. Atualiza para `COMPLETED` com `rawText` e `extractedPatterns` (JSONB).
 4. Em falha: `FAILED` + `console.error` JSON estruturado.
 

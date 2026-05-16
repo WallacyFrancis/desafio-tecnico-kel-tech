@@ -1,3 +1,19 @@
+import OpenAI from 'openai';
+
+const SERVICE = 'patternMatcher';
+
+/** Modelo econômico para extração estruturada de padrões em texto OCR. */
+const OPENAI_MODEL = 'gpt-4o-mini';
+
+/** Timeout da chamada OpenAI (ms) — evita travar o job de OCR em background. */
+const OPENAI_TIMEOUT_MS = 30_000;
+
+/**
+ * Limite de caracteres enviados ao modelo (~12k) para reduzir custo e risco de estouro de contexto
+ * em documentos OCR muito longos; o início do texto costuma concentrar cabeçalhos e totais.
+ */
+const MAX_OPENAI_INPUT_CHARS = 12_000;
+
 /**
  * CPF com máscara brasileira (XXX.XXX.XXX-XX) — alinhado aos exemplos da UI e do JSONB canônico.
  * Não valida dígitos verificadores; apenas formato legível em documentos.
@@ -27,6 +43,74 @@ const BRL_AMOUNT_REGEX = /R\$\s*\d{1,3}(?:\.\d{3})*,\d{2}/g;
  * Chaves canônicas do objeto de padrões (inglês, schema `extracted_patterns`).
  */
 type PatternKey = 'cpfs' | 'dates' | 'amounts';
+
+/**
+ * Resposta estrita do Structured Output da OpenAI (chave `monetaryValues` no schema da API).
+ */
+interface OpenAiPatternExtraction {
+  cpfs: string[];
+  dates: string[];
+  monetaryValues: string[];
+}
+
+/**
+ * Schema JSON para Structured Outputs (`response_format.json_schema`).
+ * A chave `monetaryValues` é exigida pela API; `findPatterns` normaliza para `amounts` no retorno público.
+ */
+const OPENAI_EXTRACTION_JSON_SCHEMA = {
+  type: 'object' as const,
+  properties: {
+    cpfs: { type: 'array' as const, items: { type: 'string' as const } },
+    dates: { type: 'array' as const, items: { type: 'string' as const } },
+    monetaryValues: { type: 'array' as const, items: { type: 'string' as const } },
+  },
+  required: ['cpfs', 'dates', 'monetaryValues'] as const,
+  additionalProperties: false,
+};
+
+/**
+ * Instruções do system prompt para o extrator OpenAI.
+ *
+ * Estrutura do prompt:
+ * - Papel: extrator preciso de documentos brasileiros (texto OCR, possivelmente ruidoso).
+ * - CPFs: mascarados (XXX.XXX.XXX-XX) ou 11 dígitos contíguos; não inventar; deduplicar.
+ * - Datas: emissão e vencimento em DD/MM/AAAA.
+ * - Valores: monetários BRL (ex.: R$ 1.250,50); não inferir totais ausentes no texto.
+ * - Saída: apenas o JSON do schema, sem texto adicional.
+ */
+const OPENAI_SYSTEM_PROMPT = `You are a highly precise data extractor for Brazilian financial and administrative documents.
+Analyze the user-provided OCR text and extract ONLY data that clearly appears in the text.
+
+Rules:
+- cpfs: Brazilian CPF numbers. Return as strings, masked (XXX.XXX.XXX-XX) or 11 contiguous digits. Do not invent CPFs. Deduplicate.
+- dates: Issue or due dates in DD/MM/YYYY format only. Do not invent dates. Deduplicate.
+- monetaryValues: Brazilian Real amounts (e.g. R$ 1.250,50 or readable numeric currency strings). Do not invent amounts. Deduplicate.
+- If a category has no matches, return an empty array for that key.
+- Never add fields outside the schema.`;
+
+let openAiClient: OpenAI | null = null;
+
+/**
+ * Retorna cliente OpenAI singleton ou lança se `OPENAI_API_KEY` estiver ausente.
+ * @returns Instância configurada com timeout.
+ * @throws Erro quando a chave não está definida (aciona fallback regex no chamador).
+ */
+function getOpenAiClient(): OpenAI {
+  const apiKey = process.env.OPENAI_API_KEY?.trim();
+
+  if (!apiKey) {
+    throw new Error('OPENAI_API_KEY is not configured');
+  }
+
+  if (!openAiClient) {
+    openAiClient = new OpenAI({
+      apiKey,
+      timeout: OPENAI_TIMEOUT_MS,
+    });
+  }
+
+  return openAiClient;
+}
 
 /**
  * Executa uma única varredura com `matchAll`, deduplica mantendo a ordem da primeira ocorrência.
@@ -116,12 +200,122 @@ function extractAmounts(text: string): string[] {
 }
 
 /**
- * Identifica CPFs, datas (DD/MM/AAAA) e valores em real no texto usando regex compiladas uma vez por módulo.
- * Ideal para texto de OCR já consolidado na coluna `raw_text` antes de persistir em `extracted_patterns` (JSONB).
- * @param text - Saída de `extractText` ou texto colado pela operação manual.
- * @returns Objeto com chaves fixas `cpfs`, `dates` e `amounts` — arrays vazios quando não houver correspondência.
+ * Monta objeto canônico `cpfs` / `dates` / `amounts` a partir das funções regex.
+ * @param text - Texto já trimado.
+ * @returns Padrões extraídos para persistência em JSONB.
  */
-export function findPatterns(text: string): Record<string, string[]> {
+function buildPatternResult(text: string): Record<PatternKey, string[]> {
+  const keys: PatternKey[] = ['cpfs', 'dates', 'amounts'];
+  const result: Record<PatternKey, string[]> = {
+    cpfs: extractCpfs(text),
+    dates: extractDates(text),
+    amounts: extractAmounts(text),
+  };
+
+  return keys.reduce<Record<PatternKey, string[]>>((acc, key) => {
+    acc[key] = result[key];
+    return acc;
+  }, {} as Record<PatternKey, string[]>);
+}
+
+/**
+ * Fallback por regex quando a OpenAI não está disponível ou falha.
+ * @param text - Texto OCR trimado.
+ * @returns Objeto com chaves `cpfs`, `dates` e `amounts`.
+ */
+function findPatternsWithRegex(text: string): Record<string, string[]> {
+  return buildPatternResult(text);
+}
+
+/**
+ * Garante que o valor parseado da API é um array de strings.
+ * @param value - Campo retornado pelo JSON da OpenAI.
+ * @returns Array de strings ou vazio se inválido.
+ */
+function coerceStringArray(value: unknown): string[] {
+  if (!Array.isArray(value)) {
+    return [];
+  }
+
+  return value.filter((item): item is string => typeof item === 'string');
+}
+
+/**
+ * Normaliza a resposta da OpenAI (`monetaryValues`) para o contrato JSONB (`amounts`).
+ * @param parsed - Objeto validado do Structured Output.
+ * @returns Formato canônico para `extracted_patterns`.
+ */
+function normalizeOpenAiExtraction(parsed: OpenAiPatternExtraction): Record<string, string[]> {
+  return {
+    cpfs: coerceStringArray(parsed.cpfs),
+    dates: coerceStringArray(parsed.dates),
+    amounts: coerceStringArray(parsed.monetaryValues),
+  };
+}
+
+/**
+ * Extrai padrões via OpenAI `gpt-4o-mini` com Structured Outputs (json_schema strict).
+ * @param text - Texto OCR trimado.
+ * @returns Padrões normalizados para o schema JSONB.
+ * @throws Erro de rede, timeout, quota ou resposta inválida (tratado pelo fallback em `findPatterns`).
+ */
+async function findPatternsWithOpenAi(text: string): Promise<Record<string, string[]>> {
+  const client = getOpenAiClient();
+  const inputText =
+    text.length > MAX_OPENAI_INPUT_CHARS ? text.slice(0, MAX_OPENAI_INPUT_CHARS) : text;
+
+  const completion = await client.chat.completions.create({
+    model: OPENAI_MODEL,
+    messages: [
+      { role: 'system', content: OPENAI_SYSTEM_PROMPT },
+      { role: 'user', content: inputText },
+    ],
+    response_format: {
+      type: 'json_schema',
+      json_schema: {
+        name: 'document_pattern_extraction',
+        strict: true,
+        schema: OPENAI_EXTRACTION_JSON_SCHEMA,
+      },
+    },
+  });
+
+  const content = completion.choices[0]?.message?.content;
+
+  if (!content) {
+    throw new Error('OpenAI returned empty completion content');
+  }
+
+  let parsed: unknown;
+
+  try {
+    parsed = JSON.parse(content) as unknown;
+  } catch {
+    throw new Error('OpenAI returned non-JSON content');
+  }
+
+  if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+    throw new Error('OpenAI returned invalid JSON shape');
+  }
+
+  const record = parsed as Record<string, unknown>;
+
+  return normalizeOpenAiExtraction({
+    cpfs: coerceStringArray(record.cpfs),
+    dates: coerceStringArray(record.dates),
+    monetaryValues: coerceStringArray(record.monetaryValues),
+  });
+}
+
+/**
+ * Identifica CPFs, datas (DD/MM/AAAA) e valores em real no texto OCR.
+ * Caminho primário: OpenAI `gpt-4o-mini` com Structured Outputs.
+ * Fallback: regex local (`findPatternsWithRegex`) se a API falhar (timeout, quota, chave inválida/ausente
+ * ou JSON malformado) — a fila de OCR continua e persiste padrões sem interromper o pipeline.
+ * @param text - Saída de `extractText` ou texto colado pela operação manual.
+ * @returns Promise com chaves fixas `cpfs`, `dates` e `amounts`.
+ */
+export async function findPatterns(text: string): Promise<Record<string, string[]>> {
   const trimmed = text.trim();
 
   if (!trimmed) {
@@ -132,16 +326,20 @@ export function findPatterns(text: string): Record<string, string[]> {
     };
   }
 
-  const keys: PatternKey[] = ['cpfs', 'dates', 'amounts'];
-  const result: Record<PatternKey, string[]> = {
-    cpfs: extractCpfs(trimmed),
-    dates: extractDates(trimmed),
-    amounts: extractAmounts(trimmed),
-  };
+  try {
+    return await findPatternsWithOpenAi(trimmed);
+  } catch (error: unknown) {
+    // Estratégia de resiliência: log estruturado + extração regex legada para não quebrar o job em background.
+    console.error(
+      JSON.stringify({
+        level: 'warn',
+        service: SERVICE,
+        event: 'openai_extraction_failed',
+        message: error instanceof Error ? error.message : 'Unknown error',
+        stack: error instanceof Error ? error.stack : undefined,
+      }),
+    );
 
-  // Garante que o retorno expõe exatamente as chaves esperadas pelo contrato JSONB, mesmo se o tipo amplo Record evoluir.
-  return keys.reduce<Record<string, string[]>>((acc, key) => {
-    acc[key] = result[key];
-    return acc;
-  }, {});
+    return findPatternsWithRegex(trimmed);
+  }
 }

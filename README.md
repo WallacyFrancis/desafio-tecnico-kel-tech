@@ -111,6 +111,7 @@ cp .env.example .env
 | `POSTGRES_DB` | Nome do database | `keltech` |
 | `POSTGRES_PORT` | Porta no host | `5432` |
 | `DATABASE_URL` | URL JDBC/Prisma | Ver `.env.example` |
+| `OPENAI_API_KEY` | Chave da OpenAI para extração inteligente de CPFs, datas e valores no OCR; se ausente ou inválida, o sistema usa fallback por regex | — |
 
 **URLs do banco:**
 

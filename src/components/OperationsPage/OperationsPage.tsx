@@ -31,6 +31,7 @@ export function OperationsPage() {
             formatBadges={['.PDF', '.PNG']}
             accept=".pdf,.png,image/png,application/pdf"
             maxSizeMb={25}
+            uploadEndpoint="/api/upload"
           />
         </Grid>
         <Grid size={{ xs: 12, md: 6 }}>
@@ -38,7 +39,7 @@ export function OperationsPage() {
             zoneLabel="Enriquecimento (Remessa XML)"
             icon={<CodeOutlinedIcon sx={{ fontSize: 28 }} />}
             title="Opcional: Vincular XML"
-            subtitle="XSD Schema Ativo"
+            subtitle="Vincule o XML na fila de documentos (requer documentId)"
             accept=".xml,application/xml,text/xml"
           />
         </Grid>
