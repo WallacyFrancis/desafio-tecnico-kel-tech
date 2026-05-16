@@ -1,0 +1,200 @@
+---
+description: Manter documentação técnica centralizada em .cursor/docs com padrão documentation-[nome].md
+globs: .cursor/docs/**/*, src/**/*, app/**/*, prisma/**/*, docker-compose.yml, Dockerfile
+alwaysApply: false
+---
+# Regra de Documentação Técnica
+
+Esta regra define **onde**, **como** e **quando** criar ou atualizar a documentação técnica detalhada do projeto. O `README.md` cobre visão geral e setup; **`.cursor/docs/`** cobre componentes, módulos, fluxos e infraestrutura em profundidade.
+
+## Objetivo
+
+Manter documentação técnica **viva**, **centralizada** e **pesquisável**, espelhando o código real — sem duplicar JSDoc linha a linha, mas explicando responsabilidade, contratos, integrações e evolução prevista.
+
+## Localização obrigatória
+
+| Tipo | Local | Proibido |
+|------|-------|----------|
+| Documentação técnica detalhada | `PROJECT_ROOT/.cursor/docs/` | Pastas de componentes (`src/components/**/documentation_*.md`), `src/ui/**/documentation_*.md`, raiz do repo |
+| Índice mestre | `.cursor/docs/documentation-index.md` | — |
+| Regra deste padrão | `.cursor/rules/technical-documentation-rules.mdc` | — |
+
+```
+PROJECT_ROOT/
+├── .cursor/
+│   ├── docs/
+│   │   ├── documentation-index.md
+│   │   ├── documentation-app-shell.md
+│   │   ├── documentation-database-schema.md
+│   │   └── ...
+│   └── rules/
+│       └── technical-documentation-rules.mdc
+└── README.md                    # visão geral + setup (regra readme-maintenance-rule)
+```
+
+## Convenção de nomenclatura
+
+- **Formato:** `documentation-[nome].md`
+- **`[nome]`:** kebab-case em inglês, derivado do artefato referenciado:
+  - Componente `AppShell` → `documentation-app-shell.md`
+  - Hook `useDashboardData` → `documentation-use-dashboard-data.md`
+  - Pasta/rota `app/(shell)` → `documentation-shell-routes.md`
+  - Funcionalidade "upload assíncrono" → `documentation-async-upload.md`
+- **Um arquivo por artefato principal** (componente, hook, módulo `lib/`, schema Prisma, serviço Docker). Subcomponentes exclusivos de uma feature podem ficar na mesma doc do pai ou em arquivo separado se tiverem contrato próprio relevante.
+- **Nunca** usar `documentation_` com underscore no nome do arquivo (apenas hífen após o prefixo `documentation-`).
+
+## Quando criar ou atualizar
+
+Crie ou atualize o arquivo correspondente em `.cursor/docs/` ao:
+
+- Adicionar componente em `src/components/` ou `src/ui/`
+- Adicionar hook em `src/hooks/`, utilitário em `src/lib/`, tipo em `src/types/`
+- Criar ou alterar rota em `app/` ou handler em `app/api/`
+- Alterar `prisma/schema.prisma`, migrations ou `docker-compose.yml`
+- Introduzir fluxo de negócio novo (OCR, upload, polling, FTS, etc.)
+- Mudar props, contratos de API, estados ou dependências entre módulos
+
+**Não** exija doc nova para: typos, renomeação interna sem mudança de contrato, ajustes puramente visuais (`sx`) sem novo comportamento.
+
+**Não** duplique: se a mudança for só de setup global, atualize `README.md` (regra `readme-maintenance-rule`); se for detalhe de um módulo, atualize só o `.md` daquele módulo e o índice.
+
+## Processo obrigatório
+
+1. Identificar o artefato (caminho do arquivo ou nome do componente).
+2. Definir o nome do arquivo: `documentation-[kebab-case].md`.
+3. Ler o código-fonte atual antes de escrever — **documentar apenas o que existir**.
+4. Preencher o template padrão (seção abaixo).
+5. Atualizar `.cursor/docs/documentation-index.md` (tabela com link, tipo, caminho fonte, status).
+6. Remover cópias antigas fora de `.cursor/docs/` se existirem.
+
+## Template padrão (Markdown)
+
+Todo arquivo em `.cursor/docs/` deve seguir esta estrutura. Omitir seções que não se aplicarem; **não** deixar placeholders genéricos.
+
+```markdown
+# [Nome do artefato]
+
+> Última revisão alinhada ao código: YYYY-MM-DD
+
+## Visão geral
+
+<!-- Uma a três frases: o que é e qual problema resolve neste projeto -->
+
+## Localização
+
+| Item | Caminho |
+|------|---------|
+| Código-fonte | `src/...` ou `app/...` |
+| Documentação | `.cursor/docs/documentation-[nome].md` |
+| Tipos relacionados | `src/types/...` (se houver) |
+
+## Responsabilidade
+
+<!-- Papel no sistema; o que faz e o que explicitamente NÃO faz -->
+
+## API e contratos
+
+### Props / parâmetros / retorno
+
+| Nome | Tipo | Obrigatório | Descrição |
+|------|------|-------------|-----------|
+| ... | ... | sim/não | ... |
+
+### Tipos e enums
+
+<!-- Interfaces, enums, payloads — tabela ou bloco ts mínimo -->
+
+## Dependências
+
+<!-- Imports relevantes: ui, hooks, lib, Prisma, APIs externas -->
+
+## Estados e comportamento
+
+<!-- Estado local, SSR, localStorage, animações, edge cases -->
+
+## Dados e integrações
+
+<!-- Origem dos dados: mock, Prisma, fetch; endpoints futuros -->
+
+## Estilo e UI (se aplicável)
+
+<!-- Tokens do design system, componentes MUI, restrições (.cursorrules) -->
+
+## Fluxo (se aplicável)
+
+<!-- Diagrama ou passos numerados para APIs, jobs, migrations -->
+
+## Integração futura
+
+<!-- Evolução prevista sem inventar código já existente -->
+
+## Referências
+
+<!-- Links internos: outras docs em .cursor/docs/, regras .mdc, README -->
+
+## Histórico
+
+| Data | Alteração |
+|------|-----------|
+| YYYY-MM-DD | Criação inicial |
+```
+
+## Mapeamento tipo → arquivo de documentação
+
+| Artefato no código | Exemplo de arquivo |
+|--------------------|-------------------|
+| `src/ui/KpiCard/KpiCard.tsx` | `documentation-kpi-card.md` |
+| `src/components/DashboardPage/` | `documentation-dashboard-page.md` |
+| `src/hooks/useDashboardData.ts` | `documentation-use-dashboard-data.md` |
+| `src/config/navigation.ts` | `documentation-navigation-config.md` |
+| `prisma/schema.prisma` | `documentation-database-schema.md` |
+| `docker-compose.yml` + `Dockerfile` | `documentation-docker-infrastructure.md` |
+| `app/(shell)/layout.tsx` + rotas do grupo | `documentation-shell-routes.md` |
+| `app/api/documents/route.ts` | `documentation-api-documents.md` |
+
+## Índice mestre (`documentation-index.md`)
+
+Manter tabela atualizada:
+
+| Documento | Tipo | Código-fonte | Status |
+|-----------|------|--------------|--------|
+| [documentation-app-shell.md](./documentation-app-shell.md) | Componente | `src/components/AppShell/` | Atualizado |
+
+- **Status:** `Atualizado` | `Desatualizado` | `Rascunho`
+- Ordenar por tipo (Visão geral → Infra → DB → API → UI → Hooks → Config).
+
+## Qualidade e tom
+
+- Idioma do corpo: **português (pt-BR)**.
+- Nomes de arquivos, pastas, props, tipos e identificadores de código: **inglês** (como no repositório).
+- Tom: técnico, direto; tabelas para props e variáveis de ambiente.
+- Exemplos de código: mínimos e copiáveis do repo atual.
+- Não documentar `src/generated/**` (Prisma Client gerado) — documentar `schema.prisma` e uso em `src/lib/db/`.
+
+## Relação com outras regras
+
+| Regra | Divisão de responsabilidade |
+|-------|----------------------------|
+| `readme-maintenance-rule.mdc` | Setup, stack, comandos, status macro do projeto |
+| `frontend-architecture-rules.mdc` | Onde colocar arquivos (`app/`, `src/components/`, `src/ui/`) |
+| `backend-database-rules.mdc` | Schema, migrations, FTS, JSONB |
+| `docker-infrastructure-rules.mdc` | Compose, Dockerfile, variáveis |
+| **Esta regra** | Documentação detalhada por artefato em `.cursor/docs/` |
+
+## Critério de conclusão
+
+A documentação está adequada quando:
+
+- Cada componente/hook/módulo principal possui um `documentation-[nome].md` em `.cursor/docs/`.
+- Não há arquivos `documentation_*.md` espalhados em `src/`.
+- O `documentation-index.md` lista todos os documentos com links válidos.
+- Um desenvolvedor entende responsabilidade, contratos e próximos passos de integração sem abrir todos os arquivos fonte.
+- O conteúdo não contradiz `.cursorrules`, README ou regras `.mdc` do projeto.
+
+## Exemplo — nome correto vs incorreto
+
+❌ `src/components/AppShell/documentation_app_shell.md`  
+❌ `.cursor/docs/AppShell.md`  
+❌ `.cursor/docs/documentation_app_shell.md`  
+
+✅ `.cursor/docs/documentation-app-shell.md`

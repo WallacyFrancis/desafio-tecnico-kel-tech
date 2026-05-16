@@ -25,11 +25,17 @@ Como adicionar novas regras do cursor ao projeto
     ```
     PROJECT_ROOT/
     ├── .cursor/
-    │   └── rules/
-    │       ├── your-rule-name.mdc
+    │   ├── rules/
+    │   │   ├── your-rule-name.mdc
+    │   │   └── ...
+    │   └── docs/
+    │       ├── documentation-index.md
+    │       ├── documentation-app-shell.md
     │       └── ...
     └── ...
     ```
+
+    Documentação técnica detalhada: ver regra `technical-documentation-rules.mdc` (arquivos `documentation-[nome].md` em `.cursor/docs/`).
 
 4. Nunca coloque arquivos de regras:
     - Na raiz do projeto
