@@ -1,0 +1,654 @@
+---
+description: Rules for backend API routes development, PostgreSQL unified database schema, and asynchronous OCR processing flows
+globs: src/app/api/**/*, src/lib/db/**/*, src/services/**/*
+alwaysApply: false
+---
+# Diretrizes do Backend e Persistência
+
+Esta regra é o guia absoluto para desenvolvimento de rotas em `src/app/api/**/*`, camada de dados em `src/lib/db/**/*` e serviços em `src/services/**/*`. Sempre que criar ou alterar código nesses caminhos, siga integralmente as diretrizes abaixo.
+
+## Convenções de Idioma
+
+| Elemento | Idioma |
+|----------|--------|
+| Títulos, explicações e listas desta regra | Português |
+| Nomes de variáveis, funções, tabelas, colunas, rotas, enums | Inglês |
+| **Objetos do PostgreSQL** (tabelas, colunas, tipos, enums, índices, constraints, chaves JSONB) | **Inglês — obrigatório** |
+| Comentários dentro do código | Português |
+| JSDoc (`@param`, `@returns`, descrição) | Português |
+
+> **Regra absoluta:** Nenhum identificador persistido no banco pode estar em português. Traduções e rótulos para o usuário ficam apenas na camada de API/UI (corpo de resposta, mensagens de erro), nunca no schema.
+
+---
+
+## 1. Arquitetura de Banco Unificado (PostgreSQL Supremo)
+
+### Regras obrigatórias
+
+1. **Proibido** usar MongoDB, MySQL, Elasticsearch ou qualquer outro motor de persistência para dados da aplicação.
+2. **Obrigatório** usar **PostgreSQL** como única fonte de verdade para:
+   - Dados relacionais (tabelas, FKs, constraints).
+   - Metadados flexíveis e resultados de OCR via colunas **JSONB** (`extracted_patterns`, `xml_data`).
+   - Busca textual via **Full-Text Search nativo** do PostgreSQL (`tsvector`, `tsquery`, índice GIN), nunca delegando busca full-text a serviços externos.
+3. Toda query, migration e modelo deve viver em `src/lib/db/**/*` ou em migrations versionadas do projeto — nunca espalhar SQL ad hoc em componentes de UI.
+4. Conexões devem usar pool (ex.: `pg.Pool` ou ORM configurado) com variáveis de ambiente (`DATABASE_URL`); nunca credenciais hardcoded.
+
+### Full-Text Search (referência)
+
+Para buscas em `raw_text`, crie índice GIN sobre `to_tsvector` e consulte com `plainto_tsquery` ou `websearch_to_tsquery`, conforme o caso de uso.
+
+```sql
+-- Índice GIN para busca full-text em raw_text
+CREATE INDEX idx_documents_raw_text_fts ON documents
+  USING GIN (to_tsvector('portuguese', COALESCE(raw_text, '')));
+```
+
+### Mau Exemplo (❌ Incorreto)
+
+```typescript
+// Conectar a MongoDB para guardar documentos OCR
+import { MongoClient } from 'mongodb';
+
+const client = new MongoClient(process.env.MONGO_URI!);
+// Violação: motor não permitido no projeto
+```
+
+### Bom Exemplo (✅ Correto)
+
+```typescript
+import { pool } from '@/lib/db/client';
+
+/**
+ * Busca documentos por termo usando Full-Text Search nativo do PostgreSQL.
+ * @param searchTerm - Termo digitado pelo usuário
+ * @returns Lista de documentos que correspondem à busca
+ */
+export async function searchDocumentsByText(searchTerm: string) {
+  const { rows } = await pool.query(
+    `SELECT id, filename, status, created_at
+     FROM documents
+     WHERE to_tsvector('portuguese', COALESCE(raw_text, ''))
+           @@ plainto_tsquery('portuguese', $1)
+     ORDER BY created_at DESC
+     LIMIT 50`,
+    [searchTerm]
+  );
+  return rows;
+}
+```
+
+---
+
+## 2. Nomenclatura do Schema (Inglês Obrigatório)
+
+Todo objeto criado no PostgreSQL — presente ou futuro — deve usar **inglês** e convenções consistentes. Isso vale para migrations SQL, modelos Prisma/Drizzle e queries em `src/lib/db/**/*`.
+
+### Padrões obrigatórios
+
+| Objeto | Convenção | Exemplo válido | Exemplo inválido |
+|--------|-----------|----------------|------------------|
+| Tabelas | `snake_case`, plural, inglês | `documents` | `documentos`, `tbl_documento` |
+| Colunas | `snake_case`, inglês | `created_at`, `raw_text` | `criado_em`, `texto_bruto` |
+| Tipos ENUM | `snake_case`, inglês | `document_status` | `status_documento` |
+| Valores de ENUM | `UPPER_SNAKE`, inglês | `PENDING`, `COMPLETED` | `AGUARDANDO`, `CONCLUIDO` |
+| Índices | `idx_{tabela}_{coluna(s)}` | `idx_documents_status` | `idx_documentos_status` |
+| Foreign keys | `fk_{origem}_{destino}` | `fk_documents_user_id` | `fk_documentos_usuario` |
+| Chaves em JSONB | `snake_case` ou `camelCase`, inglês | `cpfs`, `amounts`, `dates` | `valores`, `datas_extraidas`, `texto_bruto` |
+
+### Regras adicionais
+
+1. **Proibido** criar tabelas, colunas, views, sequences ou aliases de query com nomes em português — mesmo que o domínio de negócio seja brasileiro.
+2. **Proibido** usar `@map("nome_em_portugues")` no Prisma (ou equivalente no Drizzle) apontando para colunas em português no banco.
+3. Comentários SQL (`COMMENT ON COLUMN ...`) podem estar em português; o **identificador** da coluna não.
+4. Ao adicionar novas tabelas além de `documents`, aplique os mesmos padrões antes de abrir PR.
+5. Tipos TypeScript de linha (`DocumentRow`, etc.) mapeiam 1:1 os nomes das colunas em inglês (`created_at`, não `criadoEm` no SQL — camelCase só na camada de aplicação se desejado, com `@map` sempre para coluna inglesa).
+
+### Mau Exemplo (❌ Incorreto)
+
+```sql
+-- Tabela e colunas em português — proibido
+CREATE TABLE documentos (
+  id              UUID PRIMARY KEY,
+  nome_arquivo    VARCHAR(512) NOT NULL,
+  status          VARCHAR(20) DEFAULT 'AGUARDANDO',
+  texto_extraido  TEXT,
+  criado_em       TIMESTAMPTZ DEFAULT NOW()
+);
+
+CREATE INDEX idx_documentos_criado_em ON documentos (criado_em);
+```
+
+```typescript
+// Query referenciando colunas em português
+await pool.query(
+  `SELECT id, nome_arquivo, criado_em FROM documentos WHERE status = $1`,
+  ['CONCLUIDO']
+);
+```
+
+```prisma
+// @map para coluna em português no PostgreSQL — proibido
+model Document {
+  id        String   @id @map("id")
+  filename  String   @map("nome_arquivo")
+  createdAt DateTime @map("criado_em")
+
+  @@map("documentos")
+}
+```
+
+### Bom Exemplo (✅ Correto)
+
+```sql
+-- Todos os identificadores em inglês
+CREATE TABLE audit_logs (
+  id            UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  document_id   UUID NOT NULL REFERENCES documents (id),
+  event_type    VARCHAR(64) NOT NULL,
+  payload       JSONB NOT NULL DEFAULT '{}'::jsonb,
+  created_at    TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE INDEX idx_audit_logs_document_id ON audit_logs (document_id);
+```
+
+```typescript
+// Repositório alinhado ao schema inglês
+await pool.query(
+  `SELECT id, filename, status, created_at
+   FROM documents
+   WHERE status = $1
+   ORDER BY created_at DESC`,
+  ['COMPLETED']
+);
+```
+
+### Catálogo canônico — tabela `documents`
+
+Todas as colunas abaixo são **fixas** e já estão em inglês. Novas colunas devem seguir o mesmo padrão (`snake_case`, inglês):
+
+| Coluna | Tipo | Observação |
+|--------|------|------------|
+| `id` | UUID | Chave primária |
+| `filename` | VARCHAR | Nome original do arquivo |
+| `status` | `document_status` | Enum em inglês |
+| `raw_text` | TEXT | Texto bruto do OCR |
+| `extracted_patterns` | JSONB | Padrões extraídos (chaves JSON em inglês) |
+| `xml_data` | JSONB | Payload de enriquecimento XML |
+| `xml_imported_at` | TIMESTAMPTZ | Data de importação do XML |
+| `created_at` | TIMESTAMPTZ | Data de criação do registro |
+
+---
+
+## 3. Estrutura da Tabela `documents`
+
+A tabela `documents` é a entidade central do pipeline de upload, OCR e enriquecimento XML. O esquema abaixo é **canônico** — não remova nem renomeie colunas sem migration explícita e revisão de arquitetura. **Todos os identificadores do schema já estão em inglês; não introduza variantes em português.**
+
+### Enum de status
+
+| Valor | Significado |
+|-------|-------------|
+| `PENDING` | Registro criado; OCR ainda não iniciou ou está na fila |
+| `PROCESSING` | OCR (Tesseract) em execução |
+| `COMPLETED` | OCR finalizado com sucesso |
+| `FAILED` | Falha irrecuperável no processamento |
+
+### Esquema conceitual (SQL puro)
+
+```sql
+CREATE TYPE document_status AS ENUM (
+  'PENDING',
+  'PROCESSING',
+  'COMPLETED',
+  'FAILED'
+);
+
+CREATE TABLE documents (
+  id                  UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  filename            VARCHAR(512) NOT NULL,
+  status              document_status NOT NULL DEFAULT 'PENDING',
+  raw_text            TEXT,
+  extracted_patterns  JSONB NOT NULL DEFAULT '{}'::jsonb,
+  xml_data            JSONB,
+  xml_imported_at     TIMESTAMPTZ,
+  created_at          TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE INDEX idx_documents_status ON documents (status);
+CREATE INDEX idx_documents_created_at ON documents (created_at DESC);
+CREATE INDEX idx_documents_extracted_patterns ON documents USING GIN (extracted_patterns);
+```
+
+### Esquema conceitual (Prisma)
+
+```prisma
+enum DocumentStatus {
+  PENDING
+  PROCESSING
+  COMPLETED
+  FAILED
+}
+
+model Document {
+  id                 String         @id @default(uuid()) @db.Uuid
+  filename           String
+  status             DocumentStatus @default(PENDING)
+  rawText            String?        @map("raw_text")
+  extractedPatterns  Json           @default("{}") @map("extracted_patterns") @db.JsonB
+  xmlData            Json?          @map("xml_data") @db.JsonB
+  xmlImportedAt      DateTime?      @map("xml_imported_at") @db.Timestamptz
+  createdAt          DateTime       @default(now()) @map("created_at") @db.Timestamptz
+
+  @@map("documents")
+}
+```
+
+### Formato esperado de `extracted_patterns` (JSONB)
+
+```json
+{
+  "cpfs": ["123.456.789-00"],
+  "dates": ["2024-01-15"],
+  "amounts": ["R$ 1.234,56"]
+}
+```
+
+### Mau Exemplo (❌ Incorreto)
+
+```typescript
+// Status como string livre sem enum no banco
+await pool.query(
+  `INSERT INTO documents (id, filename, status) VALUES ($1, $2, $3)`,
+  [id, name, 'aguardando'] // Valor inválido; não existe no enum
+);
+
+// Coluna inexistente / nome em português — viola nomenclatura do schema
+await pool.query(
+  `UPDATE documentos SET padroes_extraidos = $1 WHERE id = $2`,
+  [JSON.stringify(patterns), id]
+);
+
+// Padrões OCR em coluna genérica sem JSONB canônico
+await pool.query(
+  `UPDATE documents SET patterns = $1 WHERE id = $2`,
+  [JSON.stringify(patterns), id]
+);
+```
+
+### Bom Exemplo (✅ Correto)
+
+```typescript
+import type { ExtractedPatterns } from '@/lib/db/types';
+
+/**
+ * Persiste um novo documento com status inicial PENDING.
+ * @param filename - Nome original do arquivo enviado
+ * @returns ID UUID do documento criado
+ */
+export async function createPendingDocument(filename: string): Promise<string> {
+  const { rows } = await pool.query<{ id: string }>(
+    `INSERT INTO documents (filename, status, extracted_patterns)
+     VALUES ($1, 'PENDING', '{}'::jsonb)
+     RETURNING id`,
+    [filename]
+  );
+  return rows[0].id;
+}
+
+/**
+ * Atualiza padrões extraídos pelo OCR após conclusão do processamento.
+ * @param documentId - UUID do documento
+ * @param patterns - CPFs, datas e valores identificados
+ */
+export async function updateExtractedPatterns(
+  documentId: string,
+  patterns: ExtractedPatterns
+): Promise<void> {
+  await pool.query(
+    `UPDATE documents
+     SET extracted_patterns = $2::jsonb,
+         status = 'COMPLETED',
+         raw_text = $3
+     WHERE id = $1`,
+    [documentId, JSON.stringify(patterns), patterns.rawText ?? null]
+  );
+}
+```
+
+---
+
+## 4. Fluxo Assíncrono Não-Bloqueante (Gargalo do OCR)
+
+A rota `POST /api/upload` é o ponto crítico de entrada. O handler HTTP **nunca** deve aguardar a conclusão do Tesseract — isso bloquearia workers do Next.js e degradaria a experiência do usuário.
+
+### Contrato da rota `POST /api/upload`
+
+| Etapa | Comportamento |
+|-------|----------------|
+| Validação de tamanho | Rejeitar arquivos **> 25 MB** com `413 Payload Too Large` |
+| Validação de tipo | Validar **Magic Bytes** do buffer; **não** confiar apenas em `Content-Type` ou extensão |
+| Persistência | Inserir registro com `status = PENDING` |
+| OCR | Disparar `processDocumentOcr(documentId, buffer)` em **background** (fire-and-forget com tratamento de erro interno) |
+| Resposta | Retornar **imediatamente** `202 Accepted` com `{ documentId }` |
+
+### Formatos aceitos (Magic Bytes)
+
+| Tipo | Assinatura (hex) |
+|------|------------------|
+| PDF | `%PDF` (`25 50 44 46`) |
+| PNG | `89 50 4E 47` |
+| JPEG | `FF D8 FF` |
+
+### Mau Exemplo (❌ Incorreto)
+
+```typescript
+// src/app/api/upload/route.ts
+export async function POST(request: Request) {
+  const formData = await request.formData();
+  const file = formData.get('file') as File;
+
+  // Erro: confia apenas no MIME declarado pelo cliente
+  if (file.type !== 'application/pdf') {
+    return Response.json({ error: 'Tipo inválido' }, { status: 400 });
+  }
+
+  const buffer = Buffer.from(await file.arrayBuffer());
+
+  // Erro: OCR síncrono bloqueia a resposta HTTP
+  const rawText = await runTesseractOcr(buffer);
+  await saveDocumentWithText(file.name, rawText);
+
+  // Erro: retorna 200 após processamento completo
+  return Response.json({ success: true }, { status: 200 });
+}
+```
+
+### Bom Exemplo (✅ Correto)
+
+```typescript
+// src/app/api/upload/route.ts
+import { NextRequest } from 'next/server';
+import { createPendingDocument } from '@/lib/db/documents';
+import { processDocumentOcr } from '@/services/ocr/processDocumentOcr';
+import { validateFileMagicBytes } from '@/lib/validation/fileMagicBytes';
+
+const MAX_FILE_SIZE_BYTES = 25 * 1024 * 1024; // 25 MB
+
+/**
+ * Recebe upload de documento, persiste como PENDING e agenda OCR em background.
+ * @param request - Requisição multipart com campo `file`
+ * @returns 202 com documentId, ou erro semântico (400, 413, 500)
+ */
+export async function POST(request: NextRequest) {
+  const route = 'POST /api/upload';
+
+  try {
+    const formData = await request.formData();
+    const file = formData.get('file');
+
+    if (!file || !(file instanceof File)) {
+      return Response.json(
+        { error: 'Arquivo obrigatório no campo file' },
+        { status: 400 }
+      );
+    }
+
+    if (file.size > MAX_FILE_SIZE_BYTES) {
+      return Response.json(
+        { error: 'Arquivo excede o limite de 25 MB' },
+        { status: 413 }
+      );
+    }
+
+    const buffer = Buffer.from(await file.arrayBuffer());
+
+    if (!validateFileMagicBytes(buffer)) {
+      return Response.json(
+        { error: 'Formato de arquivo não suportado ou arquivo corrompido' },
+        { status: 400 }
+      );
+    }
+
+    const documentId = await createPendingDocument(file.name);
+
+    // Dispara OCR sem await — não bloqueia a resposta 202
+    void processDocumentOcr(documentId, buffer).catch((error: unknown) => {
+      console.error(
+        JSON.stringify({
+          level: 'error',
+          route,
+          event: 'ocr_background_failed',
+          documentId,
+          message: error instanceof Error ? error.message : 'Unknown error',
+          stack: error instanceof Error ? error.stack : undefined,
+        })
+      );
+    });
+
+    console.log(
+      JSON.stringify({
+        level: 'info',
+        route,
+        event: 'upload_accepted',
+        documentId,
+        filename: file.name,
+        sizeBytes: file.size,
+      })
+    );
+
+    return Response.json({ documentId }, { status: 202 });
+  } catch (error: unknown) {
+    console.error(
+      JSON.stringify({
+        level: 'error',
+        route,
+        event: 'upload_handler_failed',
+        message: error instanceof Error ? error.message : 'Unknown error',
+        stack: error instanceof Error ? error.stack : undefined,
+      })
+    );
+
+    return Response.json(
+      { error: 'Falha interna ao processar upload' },
+      { status: 500 }
+    );
+  }
+}
+```
+
+### Serviço de OCR em background (referência)
+
+```typescript
+// src/services/ocr/processDocumentOcr.ts
+
+/**
+ * Executa pipeline OCR: PROCESSING → COMPLETED ou FAILED.
+ * @param documentId - UUID do documento
+ * @param fileBuffer - Conteúdo binário já validado por Magic Bytes
+ */
+export async function processDocumentOcr(
+  documentId: string,
+  fileBuffer: Buffer
+): Promise<void> {
+  await setDocumentStatus(documentId, 'PROCESSING');
+
+  try {
+    const rawText = await runTesseractOcr(fileBuffer);
+    const patterns = extractPatternsFromText(rawText);
+    await updateExtractedPatterns(documentId, { ...patterns, rawText });
+  } catch (error: unknown) {
+    await setDocumentStatus(documentId, 'FAILED');
+    throw error;
+  }
+}
+```
+
+### Códigos HTTP semânticos (rotas de API)
+
+| Código | Uso |
+|--------|-----|
+| `202` | Upload aceito; processamento OCR agendado |
+| `201` | Recurso criado de forma síncrona (quando aplicável) |
+| `400` | Validação inválida (arquivo ausente, Magic Bytes inválidos) |
+| `413` | Arquivo acima de 25 MB |
+| `404` | Documento não encontrado |
+| `500` | Erro interno não recuperável no handler |
+
+---
+
+## 5. Padrão de Logs Estruturados
+
+Toda rota e serviço de backend deve envolver lógica principal em `try/catch`. Logs devem ser **objetos JSON** passados a `console.log` / `console.error` via `JSON.stringify`, nunca concatenação de strings.
+
+### Campos mínimos recomendados
+
+| Campo | Descrição |
+|-------|-----------|
+| `level` | `info`, `warn`, `error` |
+| `route` ou `service` | Identificador do handler (`POST /api/upload`) |
+| `event` | Nome do evento de negócio (`upload_accepted`, `ocr_background_failed`) |
+| `documentId` | Quando aplicável |
+| `message` | Mensagem de erro legível |
+| `stack` | Stack trace em erros (`error` level) |
+
+### Mau Exemplo (❌ Incorreto)
+
+```typescript
+export async function GET() {
+  try {
+    const docs = await listDocuments();
+    return Response.json(docs);
+  } catch (e) {
+    // Log não estruturado; difícil de parsear em agregadores
+    console.error('Erro ao listar: ' + e);
+    return Response.json({ error: 'erro' }, { status: 500 });
+  }
+}
+```
+
+### Bom Exemplo (✅ Correto)
+
+```typescript
+/**
+ * Lista documentos com paginação opcional.
+ * @param request - Query params: page, limit
+ */
+export async function GET(request: Request) {
+  const route = 'GET /api/documents';
+
+  try {
+    const { searchParams } = new URL(request.url);
+    const page = Number(searchParams.get('page') ?? '1');
+    const limit = Number(searchParams.get('limit') ?? '20');
+
+    const documents = await listDocuments({ page, limit });
+
+    console.log(
+      JSON.stringify({
+        level: 'info',
+        route,
+        event: 'documents_listed',
+        count: documents.length,
+        page,
+      })
+    );
+
+    return Response.json(documents);
+  } catch (error: unknown) {
+    console.error(
+      JSON.stringify({
+        level: 'error',
+        route,
+        event: 'documents_list_failed',
+        message: error instanceof Error ? error.message : 'Unknown error',
+        stack: error instanceof Error ? error.stack : undefined,
+      })
+    );
+
+    return Response.json(
+      { error: 'Falha ao listar documentos' },
+      { status: 500 }
+    );
+  }
+}
+```
+
+---
+
+## 6. Documentação Obrigatória (JSDoc)
+
+Toda função exportada em rotas de API, repositórios (`src/lib/db/**/*`) e serviços (`src/services/**/*`) **deve** ter bloco JSDoc com:
+
+1. Descrição do propósito em português.
+2. `@param` para cada parâmetro (nome em inglês, descrição em português).
+3. `@returns` com tipo e significado.
+4. `@throws` quando a função propaga erros relevantes.
+
+Rotas Next.js App Router (`export async function POST`) também recebem JSDoc no handler.
+
+### Mau Exemplo (❌ Incorreto)
+
+```typescript
+export async function getDocumentById(id: string) {
+  const res = await pool.query('SELECT * FROM documents WHERE id = $1', [id]);
+  return res.rows[0];
+}
+```
+
+### Bom Exemplo (✅ Correto)
+
+```typescript
+import type { DocumentRow } from '@/lib/db/types';
+
+/**
+ * Busca um documento pelo UUID.
+ * @param documentId - Identificador único do documento
+ * @returns Registro completo ou undefined se não existir
+ * @throws Erro de conexão ou query quando o pool falhar
+ */
+export async function getDocumentById(
+  documentId: string
+): Promise<DocumentRow | undefined> {
+  const { rows } = await pool.query<DocumentRow>(
+    `SELECT id, filename, status, raw_text, extracted_patterns,
+            xml_data, xml_imported_at, created_at
+     FROM documents
+     WHERE id = $1`,
+    [documentId]
+  );
+  return rows[0];
+}
+```
+
+---
+
+## 7. Organização de Camadas
+
+```
+src/
+├── app/api/              # Handlers HTTP finos (validação + resposta)
+├── lib/db/               # Pool, tipos, repositórios SQL/ORM
+└── services/             # OCR, enriquecimento XML, jobs assíncronos
+```
+
+| Camada | Responsabilidade |
+|--------|------------------|
+| `src/app/api/**/*` | Parsing da request, status HTTP, orquestração mínima |
+| `src/lib/db/**/*` | Acesso a dados, transactions, tipos de linha |
+| `src/services/**/*` | Lógica pesada (Tesseract, regex de padrões, import XML) |
+
+**Proibido:** importar Tesseract ou executar OCR diretamente dentro de componentes React ou em handlers sem delegar a `src/services/**/*`.
+
+---
+
+## 8. Checklist Rápido para a IA e Desenvolvedores
+
+Antes de concluir qualquer alteração em backend/dados, confirme:
+
+- [ ] Apenas PostgreSQL (JSONB + FTS nativo quando houver busca textual).
+- [ ] **Tabelas, colunas, enums, índices e chaves JSONB somente em inglês** (`snake_case` no banco).
+- [ ] Tabela `documents` respeita colunas e enum de status canônicos (sem aliases em português).
+- [ ] `POST /api/upload` valida 25 MB, Magic Bytes, persiste `PENDING`, dispara OCR em background e retorna `202`.
+- [ ] Handlers com `try/catch` e logs JSON estruturados.
+- [ ] JSDoc em português em todas as funções exportadas.
+- [ ] Identificadores de código em inglês; comentários inline em português.

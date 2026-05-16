@@ -1,0 +1,108 @@
+---
+description: Rules for Docker and Docker Compose orchestration, PostgreSQL container configuration, volumes persistence, and container healthchecks
+globs: docker-compose.yml, Dockerfile, docker/**/*
+alwaysApply: false
+---
+# Diretrizes de Infraestrutura: Docker e PostgreSQL
+
+Esta regra aplica-se ao editar `docker-compose.yml`, `Dockerfile` e arquivos em `docker/**/*`. O objetivo é garantir que o projeto suba com um único comando (`docker compose up -d`) e que a persistência do PostgreSQL seja segura e performática.
+
+## 1. Princípios de Infraestrutura Enxuta
+
+- **Proibição de Bloatware:** É terminantemente proibido adicionar containers de MongoDB, MySQL ou Elasticsearch. Toda persistência e busca ficam no PostgreSQL.
+- **Single Host Orchestration:** Aplicação e dependências rodam em uma única rede isolada no Docker Compose.
+
+## 2. Configurações Obrigatórias do PostgreSQL
+
+- **Imagem base:** Preferir Alpine estável (`postgres:15-alpine` ou `postgres:16-alpine`) para download rápido e baixo consumo.
+- **Persistência:** Mapear dados em **volume nomeado** (`named volume`), nunca apenas no filesystem efêmero do container.
+- **Healthcheck:** Obrigatório com `pg_isready`, para o backend não conectar antes do banco aceitar conexões.
+
+## 3. Convenção de Nomenclatura e Idioma
+
+| Elemento | Idioma |
+|----------|--------|
+| Nomes de serviços, volumes, redes, variáveis de ambiente | Inglês |
+| Comentários em `docker-compose.yml` e `Dockerfile` | Português |
+
+---
+
+## Exemplos Práticos
+
+### ❌ Incorreto (Mau Exemplo)
+
+Configuração poluída, sem healthcheck, sem volume nomeado e com comentários em inglês.
+
+```yaml
+version: '3.8'
+
+services:
+  # Bad: Database service named in Portuguese and bloated with unnecessary databases
+  banco_dados:
+    image: postgres:latest
+    ports:
+      - "5432:5432"
+    environment:
+      POSTGRES_PASSWORD: root
+    # Critical Error: Storing data inside container filesystem without named volumes
+
+  mongodb:
+    image: mongo:latest
+
+  elasticsearch:
+    image: elasticsearch:8.11.0
+```
+
+### ✅ Correto (Bom Exemplo)
+
+Configuração limpa, com volume nomeado, healthcheck e comentários em português.
+
+```yaml
+services:
+  # Serviço do banco de dados — única persistência do projeto
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-app}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-app_dev_secret}
+      POSTGRES_DB: ${POSTGRES_DB:-keltech}
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    ports:
+      - "${POSTGRES_PORT:-5432}:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-app} -d ${POSTGRES_DB:-keltech}"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+    networks:
+      - app_network
+
+  web:
+    build: .
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      DATABASE_URL: postgresql://${POSTGRES_USER:-app}:${POSTGRES_PASSWORD:-app_dev_secret}@db:5432/${POSTGRES_DB:-keltech}
+    networks:
+      - app_network
+
+volumes:
+  postgres_data:
+
+networks:
+  app_network:
+    driver: bridge
+```
+
+---
+
+## 4. Diretrizes de Validação para a IA
+
+1. O comando de inicialização local deve ser apenas `docker compose up -d` (documentar no README quando aplicável).
+2. **Nunca** remover o `healthcheck` do serviço `db` — o Next.js pode falhar em migrations se o banco ainda não estiver pronto.
+3. Manter senhas e credenciais via variáveis de ambiente (`.env` / `.env.example`), com defaults seguros apenas para desenvolvimento local.
+4. Serviços dependentes do banco devem usar `depends_on` com `condition: service_healthy`.
+5. Não adicionar `version:` no topo do compose (obsoleto no Compose V2).
